@@ -8,4 +8,4 @@ export const MASCOT = 'Leo';
  * The Google Apps Script web app address (ends in /exec), from SETUP.md step 4.
  * Leave it empty to run in try-it-out mode, where everything stays on one device.
  */
-export const API_URL = '';
+export const API_URL = 'https://script.google.com/macros/s/AKfycbxTYeuazfHGe3Fu4iwgAon5ZNm30l5tcYgvfgwcfgvfGz-mbAlSikPcKAENuhbjJQRL/exec';
