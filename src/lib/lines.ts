@@ -1,0 +1,95 @@
+// Everything Leo says, in one place. Each line is a list of parts; every part is recorded ahead of time as a natural
+// voice clip (scripts/voice-lines.ts lists them all, scripts/make-voice.py records them). A part with no recording
+// falls back to the device's own voice, so new text always works.
+
+export type Parts = string[];
+
+/** Titles for the end-of-round celebration. */
+export const CHEERS = ['Roar-some!', 'Amazing!', 'You did it!', 'Super star!', 'Way to go!', 'Fantastic!'];
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** How a letter is said on its own: "B." reads as "bee". */
+export const letterClip = (l: string) => l.toUpperCase() + '.';
+
+/** How a tile is said when tapped: a letter's name, or each letter of a chunk. */
+export const tileParts = (t: string): Parts => t.split('').map(letterClip);
+
+export const L = {
+  // Welcome and sign-in
+  hiLeo: (): Parts => ["Roar! Hi, I'm Leo!"],
+  letsPlay: (): Parts => ["Let's play!"],
+  tapTeacher: (): Parts => ['Tap your teacher!'],
+  findName: (): Parts => ['Find your name and tap it!'],
+  typeName: (): Parts => ['Type your first name.'],
+  pickAnimal: (): Parts => ['Pick your animal!'],
+  hiThere: (): Parts => ['Hi there! Welcome to the pride!'],
+  homeMissions: (): Parts => ['Welcome back! Tap a mission from your teacher.'],
+  homeFree: (): Parts => ['Welcome back! What do you want to play?'],
+  levelName: (name: string): Parts => [name + '!'],
+  pickSoundGame: (): Parts => ['Pick a sound game!'],
+  pickWordKind: (): Parts => ['Pick the kind of words to build!'],
+  skillName: (kid: string): Parts => [kid + '!'],
+
+  // Shared
+  oops: (): Parts => ['Oops! Try again.'],
+  keepGoing: (): Parts => ["Let's keep going!"],
+  yes: (): Parts => ['Yes!'],
+  roundEnd: (title: string, stars: number): Parts => [title, `You earned ${stars} ${stars === 1 ? 'star' : 'stars'}!`],
+
+  // Sound Builder
+  findLetter: (l: string): Parts => [`Find the letter ${l.toUpperCase()}.`],
+  findPartner: (l: string): Parts => [`Find the little letter that goes with big ${l.toUpperCase()}.`],
+  thatsLetter: (l: string): Parts => [`Yes! That's ${l.toUpperCase()}.`],
+  firstSoundOfKeyword: (word: string, where: 'first' | 'last'): Parts => [cap(word) + '.', `Which letter makes the ${where} sound in ${word}?`],
+  keywordPraise: (word: string, where: 'first' | 'last', l: string): Parts => [
+    `Yes! ${cap(word)} ${where === 'first' ? 'starts' : 'ends'} with ${l.toUpperCase()}.`,
+  ],
+  edgeSound: (word: string, which: 'first' | 'last'): Parts => [cap(word) + '.', `What is the ${which} sound in ${word}?`],
+  edgePraise: (word: string, which: 'first' | 'last', l: string): Parts => [
+    `Yes! ${cap(word)} ${which === 'first' ? 'starts' : 'ends'} with ${l.toUpperCase()}.`,
+  ],
+  middleSound: (word: string): Parts => [cap(word) + '.', `What sound is in the middle of ${word}?`],
+  middlePraise: (word: string, v: string): Parts => [`Yes! ${cap(word)} has ${v.toUpperCase()} in the middle.`],
+  rhymeWith: (word: string): Parts => [`Which one rhymes with ${word}?`],
+  rhymePraise: (a: string, b: string): Parts => ['Yes!', cap(a) + '.', cap(b) + '.', 'They rhyme!'],
+  word: (w: string): Parts => [cap(w) + '.'],
+  thisOne: (): Parts => ['This one!'],
+  notQuiteTryAgain: (): Parts => ['Not quite. Try again!'],
+  chainIntro: (from: string, to: string): Parts => [`This says ${from}.`, `Change ${from} to ${to}.`, 'Drag a new letter on top of one letter.'],
+  chainNext: (from: string, to: string): Parts => [`Now change ${from} to ${to}.`],
+  chainTapSlot: (): Parts => ['Now tap the letter to change.'],
+  chainWrong: (to: string, shiny: boolean): Parts => ["Hmm, that's not it.", `Let's make ${to}.`, shiny ? 'Try the shiny one!' : 'Try again!'],
+  chainRight: (to: string): Parts => ['Yes!', cap(to) + '!'],
+  chainReveal: (to: string): Parts => [`It's ${to}.`, "Let's keep going!"],
+
+  // Word Builder
+  buildListenFirst: (w: string): Parts => ['Listen.', cap(w) + '.', `Build the word ${w}.`],
+  buildListen: (w: string): Parts => [cap(w) + '.', `Build the word ${w}.`],
+  buildPictureFirst: (): Parts => ['What is this? Build the word with the tiles.'],
+  buildPicture: (): Parts => ['Build the word for this picture.'],
+  built: (w: string): Parts => [cap(w) + '!', `You built ${w}!`],
+  buildReveal: (w: string, tiles: string[]): Parts => [`It's ${w}.`, ...tiles.flatMap(tileParts), cap(w) + '.', "Let's keep going!"],
+  buildAlmost: (w: string | null): Parts => (w ? ['Almost!', cap(w) + '.', 'Try the shiny tile.'] : ['Almost! Try the shiny tile.']),
+  buildClose: (w: string | null): Parts => (w ? ['Close! Listen.', cap(w) + '.'] : ['So close! Try again.']),
+
+  // Story Builder
+  pickStory: (): Parts => ['Pick a story to build!'],
+  pickFriend: (): Parts => ['Who should be in your story? Pick a name.'],
+  pickHero: (): Parts => ['Now pick an animal friend for the story.'],
+  name: (n: string): Parts => [n + '.'],
+  heroWord: (w: string): Parts => [`The ${w}!`],
+  building: (name: string, hero: string): Parts => [`${name} and the ${hero}!`, "Let's build it!"],
+  readYourself: (): Parts => ['Read each page. Tap the arrow when you are ready for the next page.'],
+  title: (t: string): Parts => [t + '.'],
+  questionsIntro: (readAloud: boolean): Parts => (readAloud ? ['Now some questions.'] : ['Now answer some questions about the story.']),
+  question: (q: string, choices: string[]): Parts => [q, ...choices.map((c) => c.replace(/[.!?"]+$/g, '').replace(/^"/, '') + '?')],
+  storyRight: (): Parts => ['Yes! You got it!'],
+  storyWrong: (answer: string): Parts => ['Not quite. The answer is:', answer.replace(/^"|"$/g, '')],
+};
+
+/** A word from a story page, as it is said when tapped. */
+export const storyWord = (raw: string) => {
+  const w = raw.replace(/[^A-Za-z'-]/g, '');
+  return w ? cap(w.toLowerCase()) + '.' : '';
+};

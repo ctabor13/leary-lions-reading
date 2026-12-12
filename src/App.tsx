@@ -4,9 +4,10 @@ import { KidApp } from './kid/KidApp';
 import { isDemo } from './lib/api';
 import { burst } from './lib/confetti';
 import { sfx, unlockAudio } from './lib/sound';
+import { L } from './lib/lines';
 import { say } from './lib/speech';
 import { TeacherApp } from './teacher/TeacherApp';
-import { Btn, Lion, World } from './ui/common';
+import { Btn, Lion, Pic, World } from './ui/common';
 
 type Route = 'welcome' | 'kid' | 'teacher';
 
@@ -51,11 +52,11 @@ function Welcome({ onPlay, onTeacher }: { onPlay: () => void; onTeacher: () => v
       <div className="topbar">
         <div className="spacer" />
         <button className="btn white" style={{ fontSize: 18, padding: '10px 18px' }} onClick={onTeacher}>
-          🍎 Teacher
+          <Pic e="🍎" size={24} /> Teacher
         </button>
       </div>
       <div className="center-col">
-        <div onClick={() => { unlockAudio(); sfx.sparkle(); burst(innerWidth / 2, innerHeight / 3, 50); void say('Roar! Hi, I am Leo!'); }} style={{ cursor: 'pointer' }}>
+        <div onClick={() => { unlockAudio(); sfx.sparkle(); burst(innerWidth / 2, innerHeight / 3, 50); void say(L.hiLeo()); }} style={{ cursor: 'pointer' }}>
           <Lion mood="happy" size={220} />
         </div>
         <h1 className="title-xl">{APP_NAME}</h1>
@@ -65,7 +66,7 @@ function Welcome({ onPlay, onTeacher }: { onPlay: () => void; onTeacher: () => v
           big
           onClick={() => {
             unlockAudio();
-            void say("Let's play!");
+            void say(L.letsPlay());
             onPlay();
           }}
           style={{ fontSize: 44, padding: '24px 60px', marginTop: 10 }}

@@ -62,3 +62,30 @@ describe('sound items', () => {
     }
   });
 });
+
+describe('voice recordings', () => {
+  it('cover every line a round can say', async () => {
+    const { collectLines } = await import('./voiceLines');
+    const { L } = await import('../lib/lines');
+    const { voiceKey } = await import('../lib/voiceKey');
+    const recorded = collectLines();
+    const check = (parts: string[]) => {
+      for (const p of parts) expect(recorded.has(voiceKey(p)), `not recorded: "${p}"`).toBe(true);
+    };
+    for (let n = 0; n < 20; n++) {
+      for (const s of SOUND_SKILLS) {
+        for (const it of makeSoundItems(s.id, { count: 10, letterCase: 'match' })) {
+          if (it.kind === 'choice') {
+            check(it.prompt);
+            check(it.praise);
+            it.choices.forEach((c) => check([c.say]));
+          } else {
+            const from = it.from.join('');
+            const to = it.to.join('');
+            check([...L.chainIntro(from, to), ...L.chainNext(from, to), ...L.chainWrong(to, true), ...L.chainRight(to), ...L.chainReveal(to)]);
+          }
+        }
+      }
+    }
+  });
+});

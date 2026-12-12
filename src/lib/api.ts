@@ -10,10 +10,13 @@ import type {
 
 function apiUrl(): string {
   const fromLink = new URLSearchParams(location.search).get('api');
-  if (fromLink && /^https:\/\/script\.google(usercontent)?\.com\//.test(fromLink)) {
+  // ?api=demo runs try-it-out mode on this device (for testing); ?api=<Apps Script URL> points at another Sheet.
+  if (fromLink === 'demo' || (fromLink && /^https:\/\/script\.google(usercontent)?\.com\//.test(fromLink))) {
     localStorage.setItem('llr-api', fromLink);
   }
-  return localStorage.getItem('llr-api') || API_URL;
+  const saved = localStorage.getItem('llr-api');
+  if (saved === 'demo') return '';
+  return saved || API_URL;
 }
 
 export const isDemo = () => !apiUrl();

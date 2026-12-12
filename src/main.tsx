@@ -9,6 +9,11 @@ import '@fontsource/andika/700.css';
 import './styles.css';
 import './teacher/teacher.css';
 import { App } from './App';
+import { unlockAudio } from './lib/sound';
+
+// Browsers allow sound only after a tap or key press: unlock on the first one, wherever it is.
+addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
+addEventListener('keydown', unlockAudio, { once: true, capture: true });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

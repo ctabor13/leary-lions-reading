@@ -154,6 +154,22 @@ export const sfx = {
   },
 };
 
+/** The shared audio context, even when sound effects are muted (the voice still needs it). */
+export function audioContext(): AudioContext | null {
+  try {
+    if (!ctx) {
+      const was = muted;
+      muted = false;
+      audio();
+      muted = was;
+    }
+    if (ctx && ctx.state === 'suspended') void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
 /** Browsers only allow sound after a tap; call this from the first tap. */
 export function unlockAudio() {
   audio();

@@ -3,3 +3,5 @@ dist
 *.log
 .DS_Store
 *.tsbuildinfo
+voice-lines.json
+art-map.json

@@ -41,10 +41,10 @@ export interface Word {
 
 // Notation: '.' between tiles, '|' between syllables, '?' at the end when the picture is not clear on its own.
 const RAW: Record<PatternId, string> = {
-  'cvc-a': 'c.a.t 🐱, b.a.t 🦇, h.a.t 🎩, r.a.t 🐀, m.a.p 🗺️, c.a.p 🧢, v.a.n 🚐, c.a.n 🥫, p.a.n 🍳, b.a.g 👜, s.a.d 😢, r.a.m 🐏, d.a.d 👨‍👧?, f.a.n 🌬️?',
+  'cvc-a': 'c.a.t 🐱, b.a.t 🦇, h.a.t 🎩, r.a.t 🐀, m.a.p 🗺️, c.a.p 🧢, v.a.n 🚐, c.a.n 🥫, p.a.n 🍳, b.a.g 👜, s.a.d 😢, r.a.m 🐏, d.a.d 👨?, f.a.n 🌬️?',
   'cvc-e': 'b.e.d 🛏️, h.e.n 🐔, p.e.n 🖊️, n.e.t 🥅, w.e.b 🕸️, j.e.t ✈️, t.e.n 🔟, l.e.g 🦵, r.e.d 🟥, w.e.t 💦?, p.e.t 🐕?, y.e.s ✅?',
   'cvc-i': 'p.i.g 🐷, p.i.n 📌, l.i.p 👄, s.i.x 6️⃣, k.i.d 🧒, d.i.g ⛏️?, w.i.n 🏆?, f.i.x 🔧?, b.i.n 🗑️, h.i.t ⚾?, z.i.p 🤐?, s.i.t 🪑?',
-  'cvc-o': 'd.o.g 🐶, o.x 🐂, l.o.g 🪵, p.o.t 🍲, b.o.x 📦, f.o.x 🦊, h.o.t 🔥?, m.o.m 👩‍👦?, r.o.d 🎣?, j.o.g 🏃?, t.o.p 🔝?, h.o.p 🐇?, d.o.t ⚫?',
+  'cvc-o': 'd.o.g 🐶, o.x 🐂, l.o.g 🪵, p.o.t 🍲, b.o.x 📦, f.o.x 🦊, h.o.t 🔥?, m.o.m 👩?, r.o.d 🎣?, j.o.g 🏃?, t.o.p 🔝?, h.o.p 🐇?, d.o.t ⚫?',
   'cvc-u': 's.u.n ☀️, b.u.s 🚌, c.u.p ☕, b.u.g 🐛, h.u.g 🤗, n.u.t 🥜, t.u.b 🛁, r.u.n 🏃‍♀️?, g.u.m 🍬?, b.u.n 🍔?, c.u.b 🐻?, m.u.d 🟫?',
   digraph:
     'sh.i.p 🚢, f.i.sh 🐟, sh.e.ll 🐚, d.u.ck 🦆, s.o.ck 🧦, r.o.ck 🪨, l.o.ck 🔒, ch.i.ck 🐤, d.i.sh 🍽️, c.a.sh 💵, ch.e.ss ♟️, b.a.th 🛁?, sh.o.p 🛍️?, m.a.th ➕?, th.i.n 📏?, ch.i.n 🧔?, wh.i.p 🌪️?, b.e.n.ch 🪑?',

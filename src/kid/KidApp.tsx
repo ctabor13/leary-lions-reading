@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { APP_NAME } from '../config';
 import { SOUND_SKILLS, soundSkill } from '../data/phonics';
-import { patternInfo, PATTERNS } from '../data/words';
+import { patternInfo, PATTERNS, picFor } from '../data/words';
 import { api, flushResults, localDate, saveResult } from '../lib/api';
 import { burst } from '../lib/confetti';
 import { sfx, unlockAudio } from '../lib/sound';
+import { L } from '../lib/lines';
 import { hush, say } from '../lib/speech';
 import type { ActivitySpec, Assignment, ClassInfo, Level, ResultRow, Student, StudentHome } from '../types';
-import { Avatar, AVATARS, Btn, Guide, Loading, rankFor, StarCount, World } from '../ui/common';
+import { Avatar, AVATARS, Btn, Guide, Loading, Pic, rankFor, StarCount, World } from '../ui/common';
+import { vh } from './SoundGame';
 import { RoundEnd, starsFor, type RoundOutcome } from './round';
 import { SoundGame } from './SoundGame';
 import { StoryGame } from './StoryGame';
@@ -28,10 +30,10 @@ const loadSaved = (): Saved | null => {
   }
 };
 
-export const LEVELS: { id: Level; name: string; icon: string; c: string; d: string; num: number }[] = [
-  { id: 'sounds', name: 'Sound Builder', icon: '👂', c: '#ff7a59', d: '#d9502f', num: 1 },
-  { id: 'words', name: 'Word Builder', icon: '🧱', c: '#8f6bff', d: '#6747d8', num: 2 },
-  { id: 'stories', name: 'Story Builder', icon: '📖', c: '#2ec4b6', d: '#1a9488', num: 3 },
+export const LEVELS: { id: Level; name: string; icon: string; art: string; c: string; d: string; num: number }[] = [
+  { id: 'sounds', name: 'Sound Builder', icon: '👂', art: '👂🎵', c: '#ff7a59', d: '#d9502f', num: 1 },
+  { id: 'words', name: 'Word Builder', icon: '🧱', art: '🔤🧱', c: '#8f6bff', d: '#6747d8', num: 2 },
+  { id: 'stories', name: 'Story Builder', icon: '📖', art: '📖✨', c: '#2ec4b6', d: '#1a9488', num: 3 },
 ];
 
 export function KidApp({ onTeacher }: { onTeacher: () => void }) {
@@ -65,6 +67,8 @@ function PickClass({ onPick, onTeacher }: { onPick: (c: ClassInfo) => void; onTe
   const [err, setErr] = useState('');
   useEffect(() => {
     api.listClasses().then(setClasses, (e) => setErr(e.message));
+    const t = setTimeout(() => void say(L.tapTeacher()), 500);
+    return () => clearTimeout(t);
   }, []);
   return (
     <World>
@@ -90,11 +94,10 @@ function PickClass({ onPick, onTeacher }: { onPick: (c: ClassInfo) => void; onTe
               onClick={() => {
                 unlockAudio();
                 sfx.tap();
-                void say(c.teacherName);
                 onPick(c);
               }}
             >
-              <span className="emoji" style={{ fontSize: 54 }}>🍎</span>
+              <Pic e="🍎" size={64} className="float" />
               <span>{c.teacherName}</span>
               <span style={{ fontSize: 16, color: 'var(--ink-soft)' }}>{c.className}</span>
             </button>
@@ -128,7 +131,7 @@ function PickStudent({ classId, onPick, onBack }: { classId: string; onPick: (s:
   }, [classId, onBack]);
 
   useEffect(() => {
-    const lines = { list: 'Find your name and tap it!', name: 'Type your first name.', avatar: 'Pick your animal!' };
+    const lines = { list: L.findName(), name: L.typeName(), avatar: L.pickAnimal() };
     const t = setTimeout(() => void say(lines[step]), 300);
     return () => clearTimeout(t);
   }, [step]);
@@ -140,7 +143,7 @@ function PickStudent({ classId, onPick, onBack }: { classId: string; onPick: (s:
       const s = await api.join(classId, name, avatar);
       sfx.sparkle();
       burst(innerWidth / 2, innerHeight / 2, 80);
-      void say(`Hi ${s.name}!`);
+      void say(L.hiThere());
       setTimeout(() => onPick(s), 700);
     } catch (e) {
       setErr((e as Error).message);
@@ -151,11 +154,10 @@ function PickStudent({ classId, onPick, onBack }: { classId: string; onPick: (s:
   return (
     <World>
       <div className="topbar">
-        <Btn color="white" round small onClick={step === 'list' || !roster?.length ? onBack : () => setStep(step === 'avatar' ? 'name' : 'list')} aria-label="Back">
-          ⬅️
+        <Btn color="white" round small icon="⬅️" onClick={step === 'list' || !roster?.length ? onBack : () => setStep(step === 'avatar' ? 'name' : 'list')} aria-label="Back">
         </Btn>
         <div className="spacer" />
-        {klass && <span className="star-count" style={{ fontSize: 20 }}>🍎 {klass.teacherName}</span>}
+        {klass && <span className="star-count" style={{ fontSize: 20 }}><Pic e="🍎" size={30} /> {klass.teacherName}</span>}
       </div>
       <div className="center-col" style={{ justifyContent: 'flex-start' }}>
         {err && <div className="err">{err}</div>}
@@ -172,7 +174,6 @@ function PickStudent({ classId, onPick, onBack }: { classId: string; onPick: (s:
                   onClick={() => {
                     unlockAudio();
                     sfx.tap();
-                    void say(s.name);
                     onPick({ ...s, classId, readAloud: false, createdAt: '' });
                   }}
                 >
@@ -181,8 +182,8 @@ function PickStudent({ classId, onPick, onBack }: { classId: string; onPick: (s:
                 </button>
               ))}
             </div>
-            <Btn color="grape" big onClick={() => setStep('name')}>
-              ✨ I'm new!
+            <Btn color="grape" big icon="✨" onClick={() => setStep('name')}>
+              I'm new!
             </Btn>
           </>
         )}
@@ -202,7 +203,7 @@ function PickStudent({ classId, onPick, onBack }: { classId: string; onPick: (s:
               onKeyDown={(e) => e.key === 'Enter' && name.trim() && setStep('avatar')}
             />
             <Btn color="leaf" big disabled={!name.trim()} onClick={() => setStep('avatar')}>
-              Next ➡️
+              Next <Pic e="➡️" size={36} />
             </Btn>
           </>
         )}
@@ -263,7 +264,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
 
   useEffect(() => {
     if (home && screen.kind === 'home') {
-      const t = setTimeout(() => void say(`Hi ${home.student.name}! ${home.assignments.length ? 'Tap a mission from your teacher.' : 'What do you want to play?'}`), 400);
+      const t = setTimeout(() => void say(home.assignments.length ? L.homeMissions() : L.homeFree()), 400);
       return () => clearTimeout(t);
     }
   }, [home, screen.kind]);
@@ -358,7 +359,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
         <div>
           <div style={{ fontSize: 28, fontWeight: 700, fontFamily: 'var(--read)' }}>{home.student.name}</div>
           <div className="rank">
-            <span className="emoji">{rank.pic}</span> {rank.name}
+            <Pic e={rank.pic} size={22} /> {rank.name}
             {rank.next && (
               <span className="rank-bar" title={`${rank.next.at - stars} stars to ${rank.next.name}`}>
                 <div style={{ width: `${rank.pct * 100}%` }} />
@@ -368,9 +369,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
         </div>
         <div className="spacer" />
         <StarCount stars={stars} />
-        <Btn color="white" round small onClick={() => { hush(); onSignOut(); }} aria-label="Not me">
-          👋
-        </Btn>
+        <Btn color="white" round small icon="👋" onClick={() => { hush(); onSignOut(); }} aria-label="Not me" />
       </div>
 
       {screen.kind === 'home' && (
@@ -378,7 +377,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
           {home.assignments.length > 0 && (
             <>
               <div className="section-title">
-                <span className="emoji">🎯</span> Missions from {home.klass.teacherName}
+                <Pic e="🎯" size={40} /> Missions from {home.klass.teacherName}
               </div>
               <div className="missions">
                 {home.assignments.map((a, i) => {
@@ -386,11 +385,11 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
                   const done = home.doneToday[a.id];
                   return (
                     <button key={a.id} className={`mission ${done ? 'done' : ''}`} style={{ animationDelay: `${i * 0.05}s` }} onClick={() => { sfx.tap(); play(a, a); }}>
-                      <span className="m-icon emoji" style={{ background: lv.c + '33' }}>{lv.icon}</span>
+                      <span className="m-icon" style={{ background: lv.c + '33' }}><Pic e={lv.icon} size={48} /></span>
                       <span>
                         <div className="m-title">{a.title}</div>
                         <div className="m-sub">
-                          {done ? <span className="emoji">{'⭐'.repeat(done)}</span> : lv.name}
+                          {done ? <Pic e={'⭐'.repeat(done)} size={22} /> : lv.name}
                         </div>
                       </span>
                     </button>
@@ -402,7 +401,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
           {(home.klass.freePlay || !home.assignments.length) && (
             <>
               <div className="section-title">
-                <span className="emoji">🦁</span> {home.assignments.length ? 'Free play' : 'Pick a game!'}
+                <Pic e="🦁" size={40} /> {home.assignments.length ? 'Free play' : 'Pick a game!'}
               </div>
               <div className="levels">
                 {LEVELS.map((l) => (
@@ -412,13 +411,16 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
                     style={{ ['--c' as string]: l.c, ['--d' as string]: l.d }}
                     onClick={() => {
                       sfx.tap();
-                      void say(l.name);
+                      void say(L.levelName(l.name));
                       if (l.id === 'stories') play({ level: 'stories', skill: 'read' });
                       else setScreen({ kind: 'hub', level: l.id });
                     }}
                   >
                     <span className="num">Level {l.num}</span>
-                    <span className="icon emoji">{l.icon}</span>
+                    <span className="shine" />
+                    <span className="icon">
+                      <Pic e={l.art} size={vh(15, 70, 112)} />
+                    </span>
                     <div className="name">{l.name}</div>
                   </button>
                 ))}
@@ -436,16 +438,16 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
 function Hub({ level, onBack, onPlay }: { level: Level; onBack: () => void; onPlay: (s: ActivitySpec) => void }) {
   const lv = LEVELS.find((l) => l.id === level)!;
   useEffect(() => {
-    const t = setTimeout(() => void say(level === 'sounds' ? 'Pick a sound game!' : 'Pick the kind of words to build!'), 300);
+    const t = setTimeout(() => void say(level === 'sounds' ? L.pickSoundGame() : L.pickWordKind()), 300);
     return () => clearTimeout(t);
   }, [level]);
 
   return (
     <div className="center-col" style={{ justifyContent: 'flex-start' }}>
       <div className="row" style={{ alignItems: 'center' }}>
-        <Btn color="white" round small onClick={onBack} aria-label="Back">⬅️</Btn>
+        <Btn color="white" round small icon="⬅️" onClick={onBack} aria-label="Back" />
         <div className="section-title">
-          <span className="emoji">{lv.icon}</span> {lv.name}
+          <Pic e={lv.icon} size={40} /> {lv.name}
         </div>
       </div>
       <div className="missions">
@@ -455,9 +457,9 @@ function Hub({ level, onBack, onPlay }: { level: Level; onBack: () => void; onPl
               key={s.id}
               className="mission"
               style={{ animationDelay: `${i * 0.04}s` }}
-              onClick={() => { sfx.tap(); void say(s.kid); onPlay({ level: 'sounds', skill: s.id, letterCase: 'lower' }); }}
+              onClick={() => { sfx.tap(); void say(L.skillName(s.kid)); onPlay({ level: 'sounds', skill: s.id, letterCase: 'lower' }); }}
             >
-              <span className="m-icon emoji" style={{ background: lv.c + '33' }}>{s.icon}</span>
+              <span className="m-icon" style={{ background: lv.c + '33' }}><Pic e={s.icon} size={48} /></span>
               <span className="m-title">{s.kid}</span>
             </button>
           ))}
@@ -469,8 +471,8 @@ function Hub({ level, onBack, onPlay }: { level: Level; onBack: () => void; onPl
               style={{ animationDelay: `${i * 0.03}s` }}
               onClick={() => { sfx.tap(); onPlay({ level: 'words', skill: 'build', patterns: [p.id], mode: 'mixed', chunks: true, count: 6 }); }}
             >
-              <span className="m-icon" style={{ background: p.color, color: '#fff', fontSize: 26, fontWeight: 700, fontFamily: 'var(--read)' }}>
-                {p.example.split(',')[0]}
+              <span className="m-icon" style={{ background: p.color + '33' }}>
+                <Pic e={picFor(p.example.split(',')[0].trim()) ?? '🔤'} size={50} />
               </span>
               <span>
                 <div className="m-title">{p.short}</div>

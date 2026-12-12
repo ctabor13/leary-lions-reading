@@ -1,65 +1,156 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { MASCOT } from '../config';
+import { ART } from '../data/art';
 import { sfx } from '../lib/sound';
 
 export type Mood = 'idle' | 'happy' | 'oops' | 'think' | 'talk';
 
-/** Leo, the lion cub guide, drawn in SVG so he can blink, bounce, cheer and talk. */
-export function Lion({ mood = 'idle', size = 140 }: { mood?: Mood; size?: number }) {
-  const petals = Array.from({ length: 14 }, (_, i) => {
-    const a = (i / 14) * Math.PI * 2;
-    return { x: 60 + Math.cos(a) * 38, y: 62 + Math.sin(a) * 38, c: i % 2 ? '#e8871e' : '#f5a524' };
-  });
-  const open = mood === 'happy' || mood === 'talk';
+// ---------- 3D pictures ----------
+
+const seg = new Intl.Segmenter('en', { granularity: 'grapheme' });
+const codeOf = (g: string) => [...g].filter((c) => c !== '️').map((c) => c.codePointAt(0)!.toString(16)).join('-');
+export const artUrl = (g: string) => `art/${codeOf(g)}.webp`;
+
+/** An emoji drawn as glossy 3D art (Fluent 3D emoji), falling back to the font emoji if there's no image. */
+export function Pic({ e, size = 96, className = '', style }: { e: string; size?: number; className?: string; style?: React.CSSProperties }) {
+  const parts = [...seg.segment(e)].map((s) => s.segment).filter((g) => g.trim());
   return (
-    <svg className={`lion ${mood}`} width={size} height={size} viewBox="0 0 120 120" aria-label={`${MASCOT} the lion`}>
+    <span className={`pic3d ${className}`} style={style}>
+      {parts.map((g, i) =>
+        ART.has(codeOf(g)) ? (
+          <img key={i} src={artUrl(g)} width={size} height={size} alt="" draggable={false} />
+        ) : (
+          <span key={i} className="emoji" style={{ fontSize: size * 0.86 }}>
+            {g}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+// ---------- Leo ----------
+
+/** Leo, the lion cub guide: blinks, twitches an ear, cheers, frets, thinks and talks. */
+export function Lion({ mood = 'idle', size = 140 }: { mood?: Mood; size?: number }) {
+  const id = useId().replace(/:/g, '');
+  const petals = Array.from({ length: 16 }, (_, i) => (i / 16) * 360);
+  const happy = mood === 'happy';
+  const open = happy || mood === 'talk';
+  return (
+    <svg className={`lion ${mood}`} width={size} height={size} viewBox="0 0 160 160" aria-label={`${MASCOT} the lion`}>
+      <defs>
+        <radialGradient id={`mane${id}`} cx="50%" cy="45%" r="60%">
+          <stop offset="0%" stopColor="#ffb347" />
+          <stop offset="70%" stopColor="#f08a24" />
+          <stop offset="100%" stopColor="#d8661a" />
+        </radialGradient>
+        <radialGradient id={`face${id}`} cx="45%" cy="38%" r="65%">
+          <stop offset="0%" stopColor="#ffe6a8" />
+          <stop offset="75%" stopColor="#ffcf73" />
+          <stop offset="100%" stopColor="#f6b85a" />
+        </radialGradient>
+        <radialGradient id={`muz${id}`} cx="50%" cy="35%" r="70%">
+          <stop offset="0%" stopColor="#fffaf0" />
+          <stop offset="100%" stopColor="#ffe9c4" />
+        </radialGradient>
+      </defs>
+      <ellipse className="lion-shadow" cx="80" cy="152" rx="44" ry="6" fill="rgba(120,60,0,0.18)" />
       <g className="bob">
         <g className="mane">
-          <circle cx="60" cy="62" r="42" fill="#e8871e" />
-          {petals.map((p, i) => (
-            <circle key={i} cx={p.x} cy={p.y} r="15" fill={p.c} />
+          <circle cx="80" cy="78" r="56" fill={`url(#mane${id})`} />
+          {petals.map((a, i) => (
+            <ellipse key={i} cx="80" cy="26" rx="15" ry="20" fill={i % 2 ? '#f39a2e' : '#e8781c'} transform={`rotate(${a} 80 78)`} />
           ))}
+          <path d="M66 22 q6 -14 12 -2 q6 -14 12 0 q-12 8 -24 2z" fill="#e8781c" />
         </g>
-        <circle cx="34" cy="36" r="11" fill="#ffcf6e" />
-        <circle cx="34" cy="36" r="6" fill="#f3a05a" />
-        <circle cx="86" cy="36" r="11" fill="#ffcf6e" />
-        <circle cx="86" cy="36" r="6" fill="#f3a05a" />
-        <circle cx="60" cy="64" r="31" fill="#ffd68a" />
-        <ellipse cx="60" cy="80" rx="17" ry="12" fill="#fff1d6" />
-        <circle cx="41" cy="76" r="5.5" fill="#ff8f7a" opacity="0.45" />
-        <circle cx="79" cy="76" r="5.5" fill="#ff8f7a" opacity="0.45" />
+        <g className="ear-l">
+          <circle cx="44" cy="42" r="14" fill="#ffcf73" />
+          <circle cx="44" cy="42" r="8" fill="#f7a6a0" />
+        </g>
+        <g className="ear-r">
+          <circle cx="116" cy="42" r="14" fill="#ffcf73" />
+          <circle cx="116" cy="42" r="8" fill="#f7a6a0" />
+        </g>
+        <circle cx="80" cy="82" r="40" fill={`url(#face${id})`} />
+        <circle cx="56" cy="96" r="7" fill="#ff8f7a" opacity="0.4" />
+        <circle cx="104" cy="96" r="7" fill="#ff8f7a" opacity="0.4" />
+
+        {/* brows */}
+        {mood === 'oops' && (
+          <>
+            <path d="M56 64 q8 -6 14 0" stroke="#8a4a1d" strokeWidth="3" fill="none" strokeLinecap="round" transform="rotate(12 63 62)" />
+            <path d="M90 64 q8 -6 14 0" stroke="#8a4a1d" strokeWidth="3" fill="none" strokeLinecap="round" transform="rotate(-12 97 62)" />
+          </>
+        )}
         {mood === 'think' && (
           <>
-            <path d="M42 49 q7 -5 13 -1" stroke="#7a3e1d" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-            <path d="M66 47 q7 -3 12 2" stroke="#7a3e1d" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+            <path d="M56 62 q8 -4 14 0" stroke="#8a4a1d" strokeWidth="3" fill="none" strokeLinecap="round" />
+            <path d="M90 58 q8 -8 15 -2" stroke="#8a4a1d" strokeWidth="3" fill="none" strokeLinecap="round" />
           </>
         )}
-        {mood === 'happy' ? (
+
+        {/* eyes */}
+        {happy ? (
           <>
-            <path d="M43 61 q6 -7 12 0" stroke="#3b2314" strokeWidth="3.5" fill="none" strokeLinecap="round" />
-            <path d="M65 61 q6 -7 12 0" stroke="#3b2314" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+            <path d="M56 78 q7 -10 14 0" stroke="#3b2314" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+            <path d="M90 78 q7 -10 14 0" stroke="#3b2314" strokeWidth="4.5" fill="none" strokeLinecap="round" />
           </>
         ) : (
           <>
             <g className="eye">
-              <ellipse cx="49" cy="60" rx="4.5" ry={mood === 'oops' ? 4 : 6} fill="#3b2314" />
-              <circle cx="50.5" cy="57.5" r="1.7" fill="#fff" />
+              <ellipse cx="63" cy="77" rx="7" ry={mood === 'oops' ? 6.5 : 8.5} fill="#3b2314" />
+              <circle cx={mood === 'think' ? 66 : 65.5} cy="73.5" r="2.8" fill="#fff" />
+              <circle cx="61" cy="80" r="1.3" fill="#fff" opacity="0.8" />
             </g>
             <g className="eye">
-              <ellipse cx="71" cy="60" rx="4.5" ry={mood === 'oops' ? 4 : 6} fill="#3b2314" />
-              <circle cx="72.5" cy="57.5" r="1.7" fill="#fff" />
+              <ellipse cx="97" cy="77" rx="7" ry={mood === 'oops' ? 6.5 : 8.5} fill="#3b2314" />
+              <circle cx={mood === 'think' ? 100 : 99.5} cy="73.5" r="2.8" fill="#fff" />
+              <circle cx="95" cy="80" r="1.3" fill="#fff" opacity="0.8" />
             </g>
           </>
         )}
-        <path d="M54 71 q6 -3 12 0 q-2 6 -6 7 q-4 -1 -6 -7z" fill="#7a3e1d" />
+
+        {/* muzzle, nose, mouth */}
+        <ellipse cx="71" cy="101" rx="13" ry="10" fill={`url(#muz${id})`} />
+        <ellipse cx="89" cy="101" rx="13" ry="10" fill={`url(#muz${id})`} />
+        <g fill="#c98a54">
+          <circle cx="66" cy="100" r="1.3" />
+          <circle cx="71" cy="104" r="1.3" />
+          <circle cx="89" cy="104" r="1.3" />
+          <circle cx="94" cy="100" r="1.3" />
+        </g>
+        <path d="M72 90 q8 -4 16 0 q-1 7 -8 9 q-7 -2 -8 -9z" fill="#6e3414" />
+        <ellipse cx="77" cy="91.5" rx="3" ry="1.4" fill="#fff" opacity="0.55" />
         {open ? (
-          <path className="mouth-open" d="M51 82 q9 12 18 0 z" fill="#c2412d" stroke="#7a3e1d" strokeWidth="2" strokeLinejoin="round" />
+          <g className="mouth-open">
+            <path d="M68 104 q12 18 24 0 z" fill="#8f2a1c" />
+            <path d="M73 110 q7 8 14 0 q-7 -4 -14 0z" fill="#ff7f8a" />
+          </g>
         ) : mood === 'oops' ? (
-          <path d="M52 87 q8 -5 16 0" stroke="#7a3e1d" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <ellipse cx="80" cy="109" rx="4" ry="3.5" fill="#8f2a1c" />
         ) : (
-          <path d="M60 78 v4 M60 82 q-5 5 -9 1 M60 82 q5 5 9 1" stroke="#7a3e1d" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <path d="M80 99 v4 M80 103 q-6 6 -10 1 M80 103 q6 6 10 1" stroke="#6e3414" strokeWidth="2.8" fill="none" strokeLinecap="round" />
         )}
       </g>
+      {happy && (
+        <g className="sparkle-ring">
+          {[
+            [18, 30],
+            [140, 26],
+            [150, 96],
+            [10, 100],
+          ].map(([x, y], i) => (
+            <path
+              key={i}
+              d={`M${x} ${y - 8} L${x + 2.5} ${y - 2.5} L${x + 8} ${y} L${x + 2.5} ${y + 2.5} L${x} ${y + 8} L${x - 2.5} ${y + 2.5} L${x - 8} ${y} L${x - 2.5} ${y - 2.5}z`}
+              fill="#ffd93d"
+              style={{ animationDelay: `${i * 0.12}s` }}
+            />
+          ))}
+        </g>
+      )}
     </svg>
   );
 }
@@ -70,29 +161,89 @@ export function Guide({ text, mood = 'idle', size = 120 }: { text?: ReactNode; m
     <div className="guide">
       <Lion mood={mood} size={size} />
       {text && (
-        <div className="bubble" key={typeof text === 'string' ? text : undefined}>
+        <motion.div
+          className="bubble"
+          key={typeof text === 'string' ? text : undefined}
+          initial={{ scale: 0.5, opacity: 0, x: -20 }}
+          animate={{ scale: 1, opacity: 1, x: 0 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+        >
           {text}
-        </div>
+        </motion.div>
       )}
     </div>
   );
 }
 
-/** The savanna backdrop every kid screen sits in. */
+// ---------- The savanna ----------
+
+function Acacia({ x, y, s, c }: { x: number; y: number; s: number; c: string }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`} fill={c}>
+      <path d="M-4 0 L-2 -60 Q-14 -78 -30 -84 L-27 -88 Q-10 -82 0 -68 Q8 -84 26 -92 L28 -88 Q12 -78 3 -60 L5 0z" />
+      <ellipse cx="-20" cy="-92" rx="44" ry="13" />
+      <ellipse cx="22" cy="-98" rx="48" ry="14" />
+      <ellipse cx="0" cy="-104" rx="36" ry="11" />
+    </g>
+  );
+}
+
+/** The illustrated savanna every kid screen sits in. */
 export function World({ children }: { children: ReactNode }) {
   return (
     <div className="world">
-      <span className="cloud emoji" style={{ top: '8%', animationDuration: '80s' }}>☁️</span>
-      <span className="cloud emoji" style={{ top: '22%', animationDuration: '110s', animationDelay: '-50s', fontSize: 44 }}>☁️</span>
-      <svg className="hills" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 170 C 240 90 420 120 640 160 S 1080 90 1440 150 V300 H0z" fill="#f6c46b" opacity="0.65" />
-        <path d="M0 220 C 300 160 520 200 760 220 S 1200 170 1440 210 V300 H0z" fill="#e9a94a" opacity="0.6" />
-        <path d="M0 260 C 360 230 700 250 1000 262 S 1300 240 1440 250 V300 H0z" fill="#d98e35" opacity="0.55" />
+      <svg className="scene" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden>
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffd98f" />
+            <stop offset="45%" stopColor="#ffe6b0" />
+            <stop offset="100%" stopColor="#ffd29a" />
+          </linearGradient>
+          <radialGradient id="sunglow">
+            <stop offset="0%" stopColor="#fffbe0" />
+            <stop offset="35%" stopColor="#ffe680" />
+            <stop offset="100%" stopColor="#ffe680" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#e6b94f" />
+            <stop offset="100%" stopColor="#d49a36" />
+          </linearGradient>
+        </defs>
+        <rect width="1440" height="900" fill="url(#sky)" />
+        <g className="sun" transform="translate(1180 160)">
+          <g className="rays">
+            {Array.from({ length: 18 }, (_, i) => (
+              <path key={i} d="M-14 -120 L14 -120 L0 -250z" fill="#fff1b8" opacity="0.55" transform={`rotate(${i * 20})`} />
+            ))}
+          </g>
+          <circle r="170" fill="url(#sunglow)" />
+          <circle r="78" fill="#ffe27a" />
+          <circle r="62" fill="#fff0a8" />
+        </g>
+        <g className="birds" fill="none" stroke="#8a5a2b" strokeWidth="3" strokeLinecap="round">
+          <path d="M0 0 q8 -8 16 0 q8 -8 16 0" />
+          <path d="M40 22 q6 -6 12 0 q6 -6 12 0" />
+          <path d="M-30 30 q6 -6 12 0 q6 -6 12 0" />
+        </g>
+        <path d="M0 560 L140 470 L260 520 L420 430 L560 510 L700 450 L860 520 L1000 440 L1160 500 L1300 450 L1440 500 V900 H0z" fill="#f2c48d" opacity="0.7" />
+        <path d="M0 620 C 240 560 420 590 640 610 S 1080 560 1440 600 V900 H0z" fill="#efb866" />
+        <Acacia x={180} y={640} s={1.1} c="#b07a33" />
+        <Acacia x={1290} y={630} s={0.9} c="#b07a33" />
+        <Acacia x={980} y={660} s={0.55} c="#c08a40" />
+        <path d="M0 700 C 300 650 560 690 820 700 S 1200 660 1440 690 V900 H0z" fill="url(#grass)" />
+        <path d="M0 790 C 360 760 700 780 1000 790 S 1300 770 1440 780 V900 H0z" fill="#c98a2e" />
+        {Array.from({ length: 22 }, (_, i) => {
+          const x = 30 + i * 66 + (i % 3) * 9;
+          const y = 760 + (i % 4) * 22;
+          return <path key={i} className="tuft" d={`M${x} ${y} q-6 -26 -14 -34 M${x} ${y} q2 -30 0 -42 M${x} ${y} q8 -24 16 -32`} stroke="#a87424" strokeWidth="4" fill="none" strokeLinecap="round" style={{ animationDelay: `${(i % 5) * 0.4}s` }} />;
+        })}
       </svg>
       <div className="world-inner">{children}</div>
     </div>
   );
 }
+
+// ---------- Avatars, ranks, stars ----------
 
 export const AVATARS = ['🦁', '🐯', '🐻', '🐼', '🐨', '🐰', '🦊', '🐸', '🐵', '🦄', '🐶', '🐱', '🐧', '🦉', '🐢', '🐙', '🦒', '🦓', '🐘', '🦋'];
 
@@ -101,8 +252,8 @@ const AV_BG = ['#ffe08a', '#ffc4a8', '#c9f0d6', '#cfe6ff', '#e6d9ff', '#ffd1e3',
 export function Avatar({ pic, size, className = '' }: { pic: string; size?: 'xl'; className?: string }) {
   const bg = AV_BG[(AVATARS.indexOf(pic) + AV_BG.length) % AV_BG.length];
   return (
-    <span className={`avatar emoji ${size ?? ''} ${className}`} style={{ ['--bg' as string]: bg }}>
-      {pic}
+    <span className={`avatar ${size ?? ''} ${className}`} style={{ ['--bg' as string]: bg }}>
+      <Pic e={pic} size={size === 'xl' ? 96 : 46} />
     </span>
   );
 }
@@ -126,17 +277,32 @@ export function rankFor(stars: number) {
   return { ...cur, next, pct };
 }
 
+/** The star counter. Its star is the target that flying stars land on (id "star-target"). */
 export function StarCount({ stars }: { stars: number }) {
-  const [bump, setBump] = useState(false);
+  const [shown, setShown] = useState(stars);
+  const [bump, setBump] = useState(0);
+  const prev = useRef(stars);
   useEffect(() => {
-    setBump(true);
-    const t = setTimeout(() => setBump(false), 500);
-    return () => clearTimeout(t);
+    if (stars === prev.current) return;
+    const from = prev.current;
+    prev.current = stars;
+    // Count up one at a time, with a little pop each step.
+    const steps = Math.min(Math.abs(stars - from), 12);
+    let i = 0;
+    const t = setInterval(() => {
+      i++;
+      setShown(Math.round(from + ((stars - from) * i) / steps));
+      setBump((b) => b + 1);
+      if (i >= steps) clearInterval(t);
+    }, 90);
+    return () => clearInterval(t);
   }, [stars]);
   return (
-    <span className={`star-count ${bump ? 'bump' : ''}`}>
-      <span className="emoji">⭐</span>
-      {stars}
+    <span className="star-count">
+      <motion.span id="star-target" key={bump} initial={{ scale: 1.5, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 12 }} style={{ display: 'inline-flex' }}>
+        <Pic e="⭐" size={34} />
+      </motion.span>
+      {shown}
     </span>
   );
 }
@@ -144,16 +310,16 @@ export function StarCount({ stars }: { stars: number }) {
 export function Loading({ text = 'Loading…' }: { text?: string }) {
   return (
     <div className="loading">
-      <span className="paw-spin emoji">🐾</span>
+      <Pic e="🐾" size={60} className="paw-spin" />
       {text}
     </div>
   );
 }
 
 export function Btn(
-  props: React.ButtonHTMLAttributes<HTMLButtonElement> & { color?: string; big?: boolean; round?: boolean; small?: boolean },
+  props: React.ButtonHTMLAttributes<HTMLButtonElement> & { color?: string; big?: boolean; round?: boolean; small?: boolean; icon?: string },
 ) {
-  const { color = '', big, round, small, className = '', onClick, ...rest } = props;
+  const { color = '', big, round, small, className = '', onClick, icon, children, ...rest } = props;
   return (
     <button
       {...rest}
@@ -162,10 +328,50 @@ export function Btn(
         sfx.tap();
         onClick?.(e);
       }}
-    />
+    >
+      {icon && <Pic e={icon} size={round ? (small ? 30 : 40) : big ? 44 : 32} />}
+      {children}
+    </button>
   );
 }
 
 export function Overlay({ children }: { children: ReactNode }) {
-  return <div className="overlay">{children}</div>;
+  return (
+    <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      {children}
+    </motion.div>
+  );
+}
+
+/** Send a star flying from one element to another along an arc, then call onArrive. */
+export function flyStar(from: Element | null | undefined, to: Element | null | undefined, onArrive?: () => void, delay = 0) {
+  if (!from || !to) {
+    onArrive?.();
+    return;
+  }
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const x0 = a.left + a.width / 2;
+  const y0 = a.top + a.height / 2;
+  const x1 = b.left + b.width / 2;
+  const y1 = b.top + b.height / 2;
+  const cx = (x0 + x1) / 2 + (Math.random() - 0.5) * 240;
+  const cy = Math.min(y0, y1) - 140 - Math.random() * 80;
+  const img = document.createElement('img');
+  img.src = artUrl('⭐');
+  img.className = 'fly-star';
+  document.body.appendChild(img);
+  const frames: Keyframe[] = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1;
+    const y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1;
+    const s = t < 0.2 ? 0.4 + t * 5 : 1.4 - t * 0.8;
+    frames.push({ transform: `translate(${x - 32}px, ${y - 32}px) scale(${s}) rotate(${t * 540}deg)`, opacity: t > 0.96 ? 0 : 1 });
+  }
+  const anim = img.animate(frames, { duration: 850, delay, easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'both' });
+  anim.onfinish = () => {
+    img.remove();
+    onArrive?.();
+  };
 }

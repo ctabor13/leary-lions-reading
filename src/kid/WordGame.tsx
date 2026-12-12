@@ -1,9 +1,13 @@
+import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CVC_PATTERNS, distractorTiles, pickN, shuffle, tilesFor, wordsFor, type Word } from '../data/words';
 import { sfx } from '../lib/sound';
-import { hush, say } from '../lib/speech';
+import { L } from '../lib/lines';
+import { hush, preload, say } from '../lib/speech';
 import type { ActivitySpec, WordMode } from '../types';
+import { Pic } from '../ui/common';
 import { cheer, RoundShell, useRound, type RoundOutcome } from './round';
+import { vh } from './SoundGame';
 import { TileBoard, type TileT } from './TileBoard';
 
 export function WordGame(props: { spec: ActivitySpec; stars: number; onExit: () => void; onFinish: (o: RoundOutcome) => void }) {
@@ -33,7 +37,8 @@ export function WordGame(props: { spec: ActivitySpec; stars: number; onExit: () 
   return (
     <RoundShell
       title="Word Builder"
-      progress={round.index / words.length}
+      progress={round.details.length / words.length}
+      steps={words.length}
       stars={props.stars}
       onExit={props.onExit}
       mood={round.mood}
@@ -65,12 +70,13 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
   const box = useRef<HTMLDivElement>(null);
 
   const prompt = () => {
-    if (mode === 'listen') return say(props.first ? `Listen. ${word.word}. Build the word ${word.word}.` : `${word.word}. Build ${word.word}.`);
-    return say(props.first ? 'What is this? Build the word with the tiles.' : 'Build the word for this picture.');
+    if (mode === 'listen') return say(props.first ? L.buildListenFirst(word.word) : L.buildListen(word.word));
+    return say(props.first ? L.buildPictureFirst() : L.buildPicture());
   };
 
   useEffect(() => {
     round.setMood('talk');
+    preload(L.built(word.word), L.word(word.word), L.buildAlmost(word.word), L.buildClose(word.word));
     const t = setTimeout(() => void prompt(), 300);
     const m = setTimeout(() => round.setMood('idle'), 2200);
     return () => {
@@ -91,7 +97,7 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
       setLocked(answer.map(() => true));
       round.setMood('happy');
       cheer(box.current);
-      setTimeout(() => void say(`${word.word}! You built ${word.word}!`), 300);
+      setTimeout(() => void say(L.built(word.word)), 300);
       round.record({ item: word.word, answer: got.join(''), correct: true, tries: n });
       setTimeout(() => round.next(), 2600);
       return;
@@ -122,12 +128,12 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
         setSlots(answer.map(mk));
         setLocked(answer.map(() => true));
         setWin(true);
-        void say(`It's ${word.word}. ${answer.join(', ')}. ${word.word}. Let's keep going!`);
+        void say(L.buildReveal(word.word, answer));
         setTimeout(() => round.next(), 3600);
       } else if (n === 2) {
         // Show the next tile that belongs.
         const firstEmpty = keep.findIndex((t) => !t);
-        void say(`Almost! ${mode === 'listen' || hints ? word.word + '.' : ''} Try the shiny tile.`);
+        void say(L.buildAlmost(mode === 'listen' || hints ? word.word : null));
         setTimeout(() => {
           setTray((tr) => {
             const g = tr.find((t) => t && t.text === answer[firstEmpty]);
@@ -136,7 +142,7 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
           });
         }, 50);
       } else {
-        void say(mode === 'listen' ? `Close! Listen: ${word.word}.` : 'So close! Try again.');
+        void say(L.buildClose(mode === 'listen' ? word.word : null));
       }
       round.setMood('think');
     }, 600);
@@ -173,15 +179,27 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
   return (
     <div ref={box} style={{ display: 'flex', flexDirection: 'column', gap: 22, alignItems: 'center' }}>
       {mode === 'picture' ? (
-        <div className="prompt-pic emoji" onClick={() => { sfx.tap(); void say(word.word); setHints((h) => Math.min(1, h + 1)); }} role="button" aria-label="Hear the word">
-          {word.pic}
-        </div>
+        <motion.div
+          className="prompt-pic"
+          onClick={() => { sfx.tap(); void say(L.word(word.word)); setHints((h) => Math.min(1, h + 1)); }}
+          role="button"
+          aria-label="Hear the word"
+          initial={{ scale: 0.2, rotate: -25, opacity: 0 }}
+          animate={win ? { scale: [1, 1.18, 1], rotate: [0, -6, 6, 0] } : { scale: 1, rotate: 0, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 380, damping: 15 }}
+          whileTap={{ scale: 0.92 }}
+        >
+          <Pic e={word.pic} size={vh(17, 74, 132)} className="float" />
+        </motion.div>
+      ) : win ? (
+        <motion.div className="prompt-pic" initial={{ scale: 0, rotate: 30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 12 }}>
+          <Pic e={word.pic} size={vh(17, 74, 132)} />
+        </motion.div>
       ) : (
-        <button className="listen-btn emoji" onClick={() => { sfx.tap(); void say(word.word); }} aria-label="Hear the word">
-          🔊
-        </button>
+        <motion.button className="listen-btn" onClick={() => { sfx.tap(); void say(L.word(word.word)); }} aria-label="Hear the word" whileTap={{ scale: 0.9 }} initial={{ scale: 0 }} animate={{ scale: 1 }}>
+          <Pic e="🔊" size={vh(12, 60, 96)} />
+        </motion.button>
       )}
-      {mode === 'listen' && win && <div className="prompt-pic emoji" style={{ width: 120, height: 120, fontSize: 76 }}>{word.pic}</div>}
       <TileBoard
         slots={slots}
         tray={tray}
@@ -207,8 +225,8 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
           }
         }}
       />
-      <button className="btn white hear-again" onClick={() => { sfx.tap(); void (mode === 'listen' ? say(word.word) : prompt()); }}>
-        🔊 Hear it again
+      <button className="btn white hear-again" onClick={() => { sfx.tap(); void (mode === 'listen' ? say(L.word(word.word)) : prompt()); }}>
+        <Pic e="🔊" size={26} /> Hear it again
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 // Items for the Sound Builder (phonemic awareness and letter knowledge).
 import type { LetterCase, PatternId, SoundSkill } from '../types';
+import { L, letterClip } from '../lib/lines';
 import { CVC_PATTERNS, VOWELS, WORDS, pickN, shuffle, wordsFor, type Word } from './words';
 
 export const SOUND_SKILLS: { id: SoundSkill; label: string; kid: string; icon: string; blurb: string }[] = [
@@ -32,8 +33,8 @@ const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('');
 /** One multiple-choice question in the Sound Builder. */
 export interface ChoiceItem {
   kind: 'choice';
-  /** What the guide says. */
-  prompt: string;
+  /** What the guide says (recorded parts). */
+  prompt: string[];
   /** Short text shown on screen. */
   display: string;
   /** A picture shown with the prompt (and the word it stands for). */
@@ -41,12 +42,13 @@ export interface ChoiceItem {
   picWord?: string;
   /** Big letter shown with the prompt (letter matching). */
   showLetter?: string;
-  choices: { label: string; pic?: string; say?: string }[];
+  /** say: the recorded part for this choice (a letter name or a word). */
+  choices: { label: string; pic?: string; say: string }[];
   answer: number;
   /** What gets recorded as the item. */
   item: string;
   /** Said after a right answer. */
-  praise?: string;
+  praise: string[];
   /** Choices are pictures (rhyme), so read each one aloud. */
   readChoices?: boolean;
 }
@@ -80,8 +82,6 @@ function choicesWith(answer: string, pool: string[], n: number): { list: string[
 // Simple single-letter first/last sounds only (no digraphs, no silent letters).
 const SIMPLE = (w: Word) => w.tiles.length === w.word.length;
 
-const article = (w: string) => w;
-
 export function makeSoundItems(
   skill: SoundSkill,
   opts: { count?: number; letterCase?: LetterCase; letters?: string; patterns?: PatternId[] },
@@ -97,13 +97,13 @@ export function makeSoundItems(
       const match = opts.letterCase === 'match';
       items.push({
         kind: 'choice',
-        prompt: match ? `Find the little letter that goes with big ${l.toUpperCase()}.` : `Find the letter ${l.toUpperCase()}.`,
+        prompt: match ? L.findPartner(l) : L.findLetter(l),
         display: match ? 'Find its partner!' : 'Find the letter!',
         showLetter: match ? l.toUpperCase() : undefined,
-        choices: list.map((x) => ({ label: cased(x, opts.letterCase, 'choice'), say: `${x.toUpperCase()}` })),
+        choices: list.map((x) => ({ label: cased(x, opts.letterCase, 'choice'), say: letterClip(x) })),
         answer: index,
         item: l,
-        praise: `Yes! That's ${l.toUpperCase()}.`,
+        praise: L.thatsLetter(l),
       });
     }
   }
@@ -117,14 +117,14 @@ export function makeSoundItems(
       const where = kw.pos === 'last' ? 'last' : 'first';
       items.push({
         kind: 'choice',
-        prompt: `${kw.word}. Which letter makes the ${where} sound in ${kw.word}?`,
+        prompt: L.firstSoundOfKeyword(kw.word, where),
         display: `The ${where} sound in…`,
         pic: kw.pic,
         picWord: kw.word,
-        choices: list.map((x) => ({ label: cased(x, opts.letterCase, 'choice') })),
+        choices: list.map((x) => ({ label: cased(x, opts.letterCase, 'choice'), say: letterClip(x) })),
         answer: index,
         item: l,
-        praise: `Yes! ${kw.word} ${where === 'first' ? 'starts' : 'ends'} with ${l.toUpperCase()}.`,
+        praise: L.keywordPraise(kw.word, where, l),
       });
     }
   }
@@ -144,14 +144,14 @@ export function makeSoundItems(
       const { list, index } = choicesWith(l, 'bcdfghjklmnprstvwxyz'.split('').concat(first ? VOWELS : []), 3);
       items.push({
         kind: 'choice',
-        prompt: `${w.word}. What is the ${first ? 'first' : 'last'} sound in ${article(w.word)}?`,
+        prompt: L.edgeSound(w.word, first ? 'first' : 'last'),
         display: first ? 'First sound?' : 'Last sound?',
         pic: w.pic,
         picWord: w.word,
-        choices: list.map((x) => ({ label: cased(x, opts.letterCase, 'choice') })),
+        choices: list.map((x) => ({ label: cased(x, opts.letterCase, 'choice'), say: letterClip(x) })),
         answer: index,
         item: w.word,
-        praise: `Yes! ${w.word} ${first ? 'starts' : 'ends'} with ${l.toUpperCase()}.`,
+        praise: L.edgePraise(w.word, first ? 'first' : 'last', l),
       });
     }
   }
@@ -163,14 +163,14 @@ export function makeSoundItems(
       const { list, index } = choicesWith(v, VOWELS, 3);
       items.push({
         kind: 'choice',
-        prompt: `${w.word}. What sound is in the middle of ${w.word}?`,
+        prompt: L.middleSound(w.word),
         display: 'Middle sound?',
         pic: w.pic,
         picWord: w.word,
-        choices: list.map((x) => ({ label: cased(x, opts.letterCase, 'choice'), pic: KEYWORDS[x].pic })),
+        choices: list.map((x) => ({ label: cased(x, opts.letterCase, 'choice'), pic: KEYWORDS[x].pic, say: letterClip(x) })),
         answer: index,
         item: w.word,
-        praise: `Yes! ${w.word} has ${v.toUpperCase()} in the middle.`,
+        praise: L.middlePraise(w.word, v),
       });
     }
   }
@@ -188,14 +188,14 @@ export function makeSoundItems(
       const list = shuffle([match, ...others]);
       items.push({
         kind: 'choice',
-        prompt: `Which one rhymes with ${target.word}?`,
+        prompt: L.rhymeWith(target.word),
         display: `What rhymes with ${target.word}?`,
         pic: target.pic,
         picWord: target.word,
-        choices: list.map((w) => ({ label: w.word, pic: w.pic, say: w.word })),
+        choices: list.map((w) => ({ label: w.word, pic: w.pic, say: L.word(w.word)[0] })),
         answer: list.indexOf(match),
         item: target.word,
-        praise: `Yes! ${target.word}, ${match.word}. They rhyme!`,
+        praise: L.rhymePraise(target.word, match.word),
         readChoices: true,
       });
     }

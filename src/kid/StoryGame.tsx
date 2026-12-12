@@ -1,12 +1,15 @@
+import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { patternInfo } from '../data/words';
 import { buildStory, LIBRARY, NAMES, storiesFor, type BuiltStory, type Hero, type LibraryStory } from '../data/stories';
 import { burst, centerOf } from '../lib/confetti';
 import { sfx } from '../lib/sound';
-import { hush, say, sayTracked } from '../lib/speech';
+import { L, storyWord } from '../lib/lines';
+import { hush, preload, say, sayTracked } from '../lib/speech';
 import type { ActivitySpec, CustomStory } from '../types';
-import { Btn } from '../ui/common';
+import { Btn, Pic } from '../ui/common';
 import { cheer, RoundShell, useRound, type RoundOutcome } from './round';
+import { Mark, vh } from './SoundGame';
 
 const COVER_COLORS = ['#ff7a59', '#8f6bff', '#2ec4b6', '#ff4f8b', '#3a86ff', '#f9844a', '#43aa8b', '#b5179e'];
 
@@ -48,10 +51,10 @@ export function StoryGame(props: {
   };
 
   useEffect(() => {
-    const lines: Partial<Record<Phase, string>> = {
-      pick: 'Pick a story to build!',
-      name: 'Who should be in your story? Pick a name.',
-      hero: 'Now pick an animal friend for the story.',
+    const lines: Partial<Record<Phase, string[]>> = {
+      pick: L.pickStory(),
+      name: L.pickFriend(),
+      hero: L.pickHero(),
     };
     if (lines[phase]) {
       setMood('talk');
@@ -71,7 +74,7 @@ export function StoryGame(props: {
     setStory(buildStory(lib!, name, h));
     setPhase('building');
     setMood('happy');
-    void say(`${name} and the ${h.word}! Let's build it!`);
+    void say(L.building(name, h.word));
     setTimeout(() => {
       sfx.fanfare();
       setPhase('read');
@@ -117,7 +120,7 @@ export function StoryGame(props: {
                 setPhase('name');
               }}
             >
-              <span className="c-pic emoji">{s.heroes.map((h) => h.pic).slice(0, 3).join('')}</span>
+              <Pic e={s.heroes.map((h) => h.pic).slice(0, 3).join('')} size={58} className="c-pic" />
               <span>
                 <div className="c-title">{s.title}</div>
                 <div style={{ opacity: 0.85, fontSize: 16 }}>{s.pattern === 'cvc' ? 'short vowels' : patternInfo(s.pattern)?.short}</div>
@@ -135,7 +138,7 @@ export function StoryGame(props: {
                 setPhase('read');
               }}
             >
-              <span className="c-pic emoji">{s.pages[0]?.pic || '📖'}</span>
+              <Pic e={s.pages[0]?.pic || '📖'} size={58} className="c-pic" />
               <span>
                 <div className="c-title">{s.title}</div>
                 <div style={{ opacity: 0.85, fontSize: 16 }}>from your teacher</div>
@@ -153,12 +156,12 @@ export function StoryGame(props: {
               style={{ animationDelay: `${i * 0.04}s` }}
               onClick={() => {
                 sfx.tap();
-                void say(n.name);
+                void say(L.name(n.name));
                 setName(n.name);
                 setPhase('hero');
               }}
             >
-              <span className="emoji" style={{ fontSize: 60 }}>{n.pic}</span>
+              <Pic e={n.pic} size={vh(10, 52, 72)} />
               <span style={{ fontFamily: 'var(--read)', fontSize: 28 }}>{n.name}</span>
             </button>
           ))}
@@ -167,8 +170,8 @@ export function StoryGame(props: {
       {phase === 'hero' && lib && (
         <div className="choices">
           {lib.heroes.map((h) => (
-            <button key={h.word} className="choice" onClick={(e) => pickHero(h, e.currentTarget)}>
-              <span className="pic emoji">{h.pic}</span>
+            <button key={h.word} className="choice" onClick={(e) => pickHero(h, e.currentTarget)} onPointerEnter={() => preload(L.heroWord(h.word))}>
+              <Pic e={h.pic} size={vh(12, 60, 96)} />
               <span className="label">{h.word}</span>
             </button>
           ))}
@@ -176,7 +179,7 @@ export function StoryGame(props: {
       )}
       {phase === 'building' && story && (
         <div className="book" style={{ minHeight: 300, animation: 'pop-in 0.6s cubic-bezier(0.2,1.6,0.4,1)' }}>
-          <div className="book-page pic-side emoji">{story.hero?.pic}📖</div>
+          <div className="book-page pic-side"><Pic e={(story.hero?.pic ?? '') + '📖'} size={vh(16, 80, 120)} className="float" /></div>
           <div className="book-page text-side" style={{ fontSize: 50 }}>{story.title}</div>
         </div>
       )}
@@ -192,56 +195,25 @@ function Reader(props: { story: BuiltStory; readAloud: boolean; stars: number; o
   const [mood, setMood] = useState<'idle' | 'talk' | 'happy'>('idle');
   const p = story.pages[page];
   const words = useMemo(() => p.text.split(/\s+/).filter(Boolean), [p.text]);
-  const starts = useMemo(() => {
-    const out: number[] = [];
-    let at = 0;
-    for (const w of words) {
-      at = p.text.indexOf(w, at);
-      out.push(at);
-      at += w.length;
-    }
-    return out;
-  }, [p.text, words]);
 
   const readPage = () => {
-    let boundary = false;
-    let timer: ReturnType<typeof setInterval> | undefined;
     setMood('talk');
-    void sayTracked(p.text, {
-      rate: 0.8,
-      onBoundary: (ci) => {
-        boundary = true;
-        if (timer) clearInterval(timer);
-        let idx = 0;
-        while (idx + 1 < starts.length && starts[idx + 1] <= ci) idx++;
-        setHi(idx);
-      },
-      onStart: () => {
-        // Voices that don't report words: step through them at reading pace.
-        let i = 0;
-        setTimeout(() => {
-          if (boundary) return;
-          setHi(0);
-          timer = setInterval(() => {
-            if (boundary) return clearInterval(timer);
-            i++;
-            if (i >= words.length) return clearInterval(timer);
-            setHi(i);
-          }, 430);
-        }, 120);
-      },
-    }).then(() => {
-      if (timer) clearInterval(timer);
+    void sayTracked(p.text, setHi).then(() => {
       setHi(-1);
       setMood('idle');
     });
   };
 
   useEffect(() => {
+    // Fetch this page and the next one ahead of time.
+    preload(p.text, story.pages[page + 1]?.text ?? '');
+  }, [p.text, page, story.pages]);
+
+  useEffect(() => {
     if (page === 0) {
       const t = setTimeout(() => {
-        if (props.readAloud) void say(story.title).then(readPage);
-        else void say('Read each page. Tap the arrow when you are ready for the next page.');
+        if (props.readAloud) void say(L.title(story.title)).then(readPage);
+        else void say(L.readYourself());
       }, 400);
       return () => {
         clearTimeout(t);
@@ -283,7 +255,11 @@ function Reader(props: { story: BuiltStory; readAloud: boolean; stars: number; o
       guideText={page === 0 ? story.title : undefined}
     >
       <div className={`book ${turning ? 'turning' : ''}`} key={page}>
-        <div className="book-page pic-side emoji">{p.pic || '📖'}</div>
+        <div className="book-page pic-side">
+          <motion.span key={page} initial={{ scale: 0.3, rotate: -20, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.1 }}>
+            <Pic e={p.pic || '📖'} size={(p.pic || '📖').length > 3 ? vh(17, 80, 130) : vh(24, 110, 180)} className="float" />
+          </motion.span>
+        </div>
         <div className="book-page text-side">
           <div>
             {words.map((w, i) => (
@@ -293,7 +269,7 @@ function Reader(props: { story: BuiltStory; readAloud: boolean; stars: number; o
                   onClick={() => {
                     if (!props.readAloud) return;
                     setHi(i);
-                    void say(w.replace(/[^A-Za-z'-]/g, '')).then(() => setHi(-1));
+                    void say(storyWord(w)).then(() => setHi(-1));
                   }}
                 >
                   {w}
@@ -304,12 +280,10 @@ function Reader(props: { story: BuiltStory; readAloud: boolean; stars: number; o
         </div>
       </div>
       <div className="row" style={{ alignItems: 'center' }}>
-        <Btn color="white" round onClick={() => go(-1)} disabled={page === 0} aria-label="Back a page">
-          ⬅️
-        </Btn>
+        <Btn color="white" round icon="⬅️" onClick={() => go(-1)} disabled={page === 0} aria-label="Back a page" />
         {props.readAloud && (
-          <Btn color="sky" onClick={readPage}>
-            🔊 Read to me
+          <Btn color="sky" icon="🔊" onClick={readPage}>
+            Read to me
           </Btn>
         )}
         <div className="page-dots">
@@ -317,9 +291,7 @@ function Reader(props: { story: BuiltStory; readAloud: boolean; stars: number; o
             <span key={i} className={i === page ? 'on' : ''} />
           ))}
         </div>
-        <Btn color={page === story.pages.length - 1 ? 'leaf' : 'coral'} round onClick={() => go(1)} aria-label="Next page">
-          {page === story.pages.length - 1 ? '✅' : '➡️'}
-        </Btn>
+        <Btn color={page === story.pages.length - 1 ? 'leaf' : 'coral'} round icon={page === story.pages.length - 1 ? '✅' : '➡️'} onClick={() => go(1)} aria-label="Next page" />
       </div>
     </RoundShell>
   );
@@ -339,14 +311,14 @@ function Quiz(props: { story: BuiltStory; readAloud: boolean; stars: number; onE
 
   const readQ = () => {
     if (!q) return;
-    void say(`${q.q} ${q.choices.join('? ')}?`);
+    void say(L.question(q.q, q.choices), undefined, 260);
   };
 
   useEffect(() => {
     setPicked(null);
     if (!q) return;
     const t = setTimeout(() => {
-      if (round.index === 0) void say(props.readAloud ? `Now some questions. ${q.q}` : 'Now answer some questions about the story.').then(() => props.readAloud && readQ());
+      if (round.index === 0) void say(L.questionsIntro(props.readAloud)).then(() => props.readAloud && readQ());
       else if (props.readAloud) readQ();
     }, 400);
     return () => {
@@ -365,11 +337,11 @@ function Quiz(props: { story: BuiltStory; readAloud: boolean; stars: number; onE
     round.record({ item: q.q, answer: q.choices[i], correct: ok, tries: 1 });
     if (ok) {
       round.setMood('happy');
-      cheer(refs.current[i], 'Yes! You got it!');
+      cheer(refs.current[i], L.storyRight());
     } else {
       sfx.wrong();
       round.setMood('oops');
-      void say(`Not quite. The answer is: ${q.choices[q.answer]}.`);
+      void say(L.storyWrong(q.choices[q.answer]));
     }
     setTimeout(() => {
       round.setMood('idle');
@@ -380,7 +352,7 @@ function Quiz(props: { story: BuiltStory; readAloud: boolean; stars: number; onE
   return (
     <RoundShell
       title="Questions"
-      progress={0.6 + (round.index / qs.length) * 0.4}
+      progress={0.6 + (round.details.length / qs.length) * 0.4}
       stars={props.stars}
       onExit={props.onExit}
       mood={round.mood}
@@ -394,18 +366,29 @@ function Quiz(props: { story: BuiltStory; readAloud: boolean; stars: number; onE
         {q.choices.map((c, i) => {
           const cls = picked === null ? '' : i === q.answer ? (picked === i ? 'right' : 'reveal') : picked === i ? 'wrong' : 'dim';
           return (
-            <button key={round.index + '-' + i} ref={(el) => { refs.current[i] = el; }} className={`choice ${cls}`} style={{ minWidth: 220 }} onClick={() => choose(i)}>
-              {q.pics?.[i] && <span className="pic emoji">{q.pics[i]}</span>}
+            <motion.button
+              key={round.index + '-' + i}
+              ref={(el) => { refs.current[i] = el; }}
+              className={`choice ${cls}`}
+              style={{ minWidth: 220 }}
+              onClick={() => choose(i)}
+              initial={{ y: 60, scale: 0.6, opacity: 0 }}
+              animate={{ y: 0, scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.15 + i * 0.08 }}
+              whileHover={picked === null ? { y: -6 } : undefined}
+              whileTap={picked === null ? { scale: 0.92 } : undefined}
+            >
+              {q.pics?.[i] && <Pic e={q.pics[i]} size={vh(11, 56, 88)} />}
               <span className="label" style={{ fontSize: 28 }}>{c}</span>
-              {picked !== null && i === q.answer && <span className="emoji" style={{ position: 'absolute', top: -14, right: -10, fontSize: 40 }}>✅</span>}
-              {picked === i && i !== q.answer && <span className="emoji" style={{ position: 'absolute', top: -14, right: -10, fontSize: 40 }}>❌</span>}
-            </button>
+              {picked !== null && i === q.answer && <Mark ok />}
+              {picked === i && i !== q.answer && <Mark />}
+            </motion.button>
           );
         })}
       </div>
       {props.readAloud && (
         <button className="btn white hear-again" onClick={() => { sfx.tap(); readQ(); }}>
-          🔊 Hear it again
+          <Pic e="🔊" size={26} /> Hear it again
         </button>
       )}
     </RoundShell>

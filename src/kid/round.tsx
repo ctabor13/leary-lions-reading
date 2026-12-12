@@ -1,10 +1,11 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { MASCOT } from '../config';
 import { burst, centerOf, rain, sparkles } from '../lib/confetti';
 import { sfx } from '../lib/sound';
+import { CHEERS, L } from '../lib/lines';
 import { hush, say } from '../lib/speech';
 import type { ItemDetail } from '../types';
-import { Btn, Guide, Overlay, StarCount, type Mood } from '../ui/common';
+import { Btn, flyStar, Guide, Lion, Overlay, Pic, StarCount, type Mood } from '../ui/common';
 
 export interface RoundOutcome {
   details: ItemDetail[];
@@ -46,11 +47,12 @@ export function useRound(total: number) {
   };
 }
 
-/** Celebrate a right answer at an element. */
-export function cheer(el?: Element | null, words?: string) {
+/** Celebrate a right answer at an element: chime, sparkles, a star that flies to the progress track, and praise. */
+export function cheer(el?: Element | null, words?: string[]) {
   sfx.correct();
   const [x, y] = centerOf(el);
-  sparkles(x, y, 22);
+  sparkles(x, y, 26);
+  flyStar(el, document.getElementById('track-head'), () => sfx.star(1), 120);
   if (words) setTimeout(() => void say(words), 350);
 }
 
@@ -62,10 +64,12 @@ export function starsFor(details: ItemDetail[]) {
   return 1;
 }
 
-/** The frame around every activity: exit, progress, stars, and Leo. */
+/** The frame around every activity: exit, Leo, stars, and a progress track a star rides along. */
 export function RoundShell(props: {
   title: string;
   progress: number;
+  /** Number of questions in the round (draws a tick for each). */
+  steps?: number;
   stars: number;
   onExit: () => void;
   guideText?: string;
@@ -76,25 +80,42 @@ export function RoundShell(props: {
   return (
     <>
       <div className="topbar" style={{ paddingTop: 10 }}>
-        <Btn color="white" round small aria-label="Go home" onClick={() => { hush(); props.onExit(); }}>
-          🏠
-        </Btn>
-        <Guide mood={props.mood} text={props.guideText} size={78} />
+        <Btn color="white" round small icon="🏠" aria-label="Go home" onClick={() => { hush(); props.onExit(); }} />
+        <Guide mood={props.mood} text={props.guideText} size={84} />
         <div className="spacer" />
         <StarCount stars={props.stars} />
       </div>
-      <div className="progress-row">
-        <div className="progress" aria-label="Progress">
-          <div style={{ width: `${Math.max(4, props.progress * 100)}%` }} />
+      <div className="progress-row" style={{ paddingRight: 46 }}>
+        <div className="track" aria-label="Progress">
+          {props.steps && (
+            <div className="ticks">
+              {Array.from({ length: props.steps - 1 }, (_, i) => <span key={i} />)}
+            </div>
+          )}
+          <div className="fill" style={{ width: `${Math.max(3, props.progress * 100)}%` }}>
+            <span className="head" id="track-head">
+              <Pic e="⭐" size={44} />
+            </span>
+          </div>
         </div>
       </div>
-      {props.streak && <div className="streak">{props.streak}</div>}
+      <AnimatePresence>
+        {props.streak && (
+          <motion.div
+            className="streak-pop"
+            initial={{ scale: 0.3, y: -40, opacity: 0, x: '-50%' }}
+            animate={{ scale: 1, y: 0, opacity: 1, x: '-50%' }}
+            exit={{ scale: 0.6, y: -30, opacity: 0, x: '-50%' }}
+            transition={{ type: 'spring', stiffness: 500, damping: 16 }}
+          >
+            <Pic e={props.streak.split(' ')[0]} size={40} /> {props.streak.split(' ').slice(1).join(' ')}
+          </motion.div>
+        )}
+      </AnimatePresence>
       <div className="stage">{props.children}</div>
     </>
   );
 }
-
-const CHEERS = ['Roar-some!', 'Amazing!', 'You did it!', 'Super star!', 'Way to go!', 'Fantastic!'];
 
 /** The end-of-round celebration: stars fly in one at a time. */
 export function RoundEnd(props: {
@@ -113,7 +134,7 @@ export function RoundEnd(props: {
   useEffect(() => {
     sfx.fanfare();
     rain(140);
-    void say(`${title} ${props.name}, you earned ${stars} ${stars === 1 ? 'star' : 'stars'}!`);
+    void say(L.roundEnd(title, stars));
     const timers = [0, 1, 2].slice(0, stars).map((i) =>
       setTimeout(() => {
         setShown(i + 1);
@@ -128,14 +149,31 @@ export function RoundEnd(props: {
 
   return (
     <Overlay>
-      <div className="win-card">
-        <Guide mood="happy" size={110} />
+      <motion.div
+        className="win-card"
+        initial={{ scale: 0.4, y: 80, opacity: 0 }}
+        animate={{ scale: 1, y: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+      >
+        <div className="sunburst" />
+        <div className="row" style={{ alignItems: 'flex-end', gap: 4 }}>
+          <Lion mood="happy" size={104} />
+          <motion.span initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.25, type: 'spring', stiffness: 300, damping: 10 }}>
+            <Pic e="🏆" size={110} />
+          </motion.span>
+        </div>
         <h2>{title}</h2>
         <div className="win-stars">
           {[0, 1, 2].map((i) => (
-            <span key={i} ref={(el) => { starRefs.current[i] = el; }} className={`win-star emoji ${shown > i ? 'on' : ''}`}>
-              ⭐
-            </span>
+            <motion.span
+              key={i}
+              ref={(el) => { starRefs.current[i] = el; }}
+              className={`win-star ${shown > i ? 'on' : ''}`}
+              animate={shown > i ? { scale: [0, 1.5, 1], rotate: [-120, 20, 0] } : {}}
+              transition={{ duration: 0.6, ease: 'easeOut' }}
+            >
+              <Pic e="⭐" size={i === 1 ? 116 : 96} />
+            </motion.span>
           ))}
         </div>
         <div className="win-score">
@@ -144,17 +182,16 @@ export function RoundEnd(props: {
         {props.extra}
         <div className="row">
           {props.onAgain && (
-            <Btn color="leaf" big onClick={props.onAgain}>
-              🔁 Again
+            <Btn color="leaf" big icon="🔁" onClick={props.onAgain}>
+              Again
             </Btn>
           )}
-          <Btn color="sky" big onClick={props.onHome}>
-            🏠 Home
+          <Btn color="sky" big icon="🏠" onClick={props.onHome}>
+            Home
           </Btn>
         </div>
-      </div>
+      </motion.div>
     </Overlay>
   );
 }
 
-export const guideName = MASCOT;

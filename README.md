@@ -22,7 +22,17 @@ Passcode-protected classes (several teachers can share one install), students (f
 
 - `src/kid`: the game. `src/teacher`: the dashboard. `src/data`: word bank, phonics items, story library.
 - `src/server/core.ts`: every data rule, written once. It runs in the browser (try-it-out mode) and is bundled into `apps-script/Code.gs`, the Google Apps Script that stores data in a Google Sheet.
-- Sounds are synthesized (Web Audio), speech is the device's own voice (Chromebooks use Google's), and pictures are emoji. There are no media files to license.
+- **Voice:** every line Leo says is recorded ahead of time with the open-source [Kokoro](https://github.com/hexgrad/kokoro) voice model (Apache 2.0, voice "Heart") into `public/voice/`. Teacher-written stories, which can't be recorded ahead, use the device's own voice.
+- **Pictures:** [Fluent Emoji 3D](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT, license in `public/art/`).
+- **Sound effects** are synthesized with the Web Audio API.
+
+### Re-recording the voice
+
+After changing anything Leo says (`src/lib/lines.ts`, the word bank or the stories), run `npm run voice:lines`, then `python scripts/make-voice.py --model <folder with the Kokoro model files>` (setup steps are at the top of that script). Only new lines are recorded. `npm test` fails if a line the game can say has no recording on the list.
+
+### Updating the pictures
+
+Pictures are picked up from the emoji in the kid-side code: `node scripts/collect-art.mjs <fluentui-emoji checkout>`, then `python scripts/make-art.py <same folder>`.
 
 ```bash
 npm install
