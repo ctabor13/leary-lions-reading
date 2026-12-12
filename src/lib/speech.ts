@@ -45,7 +45,21 @@ export function say(text: string, opts: { rate?: number; pitch?: number } = {}):
   return speakOne(text, opts);
 }
 
-function speakOne(text: string, opts: { rate?: number; pitch?: number } = {}): Promise<void> {
+interface SpeakOpts {
+  rate?: number;
+  pitch?: number;
+  /** Called with the character index of each word as it's spoken (not every voice reports this). */
+  onBoundary?: (charIndex: number) => void;
+  onStart?: () => void;
+}
+
+/** Say something, reporting when it starts and where it is (for highlighting words). */
+export function sayTracked(text: string, opts: SpeakOpts): Promise<void> {
+  seq++;
+  return speakOne(text, opts);
+}
+
+function speakOne(text: string, opts: SpeakOpts = {}): Promise<void> {
   if (!canSpeak() || !text.trim()) return Promise.resolve();
   if (!ready) pickVoice();
   const my = ++token;
@@ -64,6 +78,8 @@ function speakOne(text: string, opts: { rate?: number; pitch?: number } = {}): P
       resolve();
     };
     u.onend = finish;
+    if (opts.onBoundary) u.onboundary = (e) => e.name !== 'sentence' && opts.onBoundary!(e.charIndex);
+    if (opts.onStart) u.onstart = () => opts.onStart!();
     u.onerror = finish;
     // Chrome sometimes never fires onend: give up after a generous estimate.
     const timer = setTimeout(finish, 1500 + text.length * 110);

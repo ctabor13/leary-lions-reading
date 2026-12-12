@@ -79,6 +79,8 @@ export interface ItemDetail {
 export interface ResultRow {
   id: string;
   ts: string; // ISO time
+  /** The device's local date, YYYY-MM-DD. */
+  date?: string;
   classId: string;
   studentId: string;
   studentName: string;

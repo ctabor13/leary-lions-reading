@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-apps-script.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run && node scripts/test-apps-script.mjs",
+    "build:server": "node scripts/build-apps-script.mjs"
   },
   "dependencies": {
     "@fontsource/andika": "^5.3.1",

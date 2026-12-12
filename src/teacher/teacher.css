@@ -1,0 +1,540 @@
+.t-app {
+  min-height: 100%;
+  background: #faf6ee;
+  font-family: var(--ui);
+  color: #2d2418;
+}
+
+.t-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 24px;
+  background: linear-gradient(90deg, #ffb627, #ff8a4c);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(150, 70, 0, 0.2);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex-wrap: wrap;
+}
+
+.t-head h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.t-head .sub {
+  font-size: 15px;
+  opacity: 0.92;
+}
+
+.t-head .spacer {
+  flex: 1;
+}
+
+.t-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 24px 0;
+  background: #fff;
+  border-bottom: 1px solid #eadfcb;
+  overflow-x: auto;
+  position: sticky;
+  top: 66px;
+  z-index: 15;
+}
+
+.t-tab {
+  border: none;
+  background: none;
+  padding: 10px 16px 12px;
+  font-size: 17px;
+  font-weight: 600;
+  color: #7a6450;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+}
+
+.t-tab.on {
+  color: #c2531f;
+  border-bottom-color: #ff8a4c;
+}
+
+.t-body {
+  padding: 22px 24px 60px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.t-card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid #eee2cc;
+  box-shadow: 0 1px 3px rgba(80, 50, 10, 0.06);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.t-card h2 {
+  font-size: 20px;
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.t-card h2 .spacer {
+  flex: 1;
+}
+
+.t-muted {
+  color: #8a7660;
+  font-size: 15px;
+}
+
+.t-btn {
+  border: 1px solid #e2d3b9;
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #3b2a1a;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ui);
+}
+
+.t-btn:hover {
+  background: #fff7e6;
+}
+
+.t-btn.primary {
+  background: #ff8a4c;
+  border-color: #ff8a4c;
+  color: #fff;
+}
+
+.t-btn.primary:hover {
+  background: #f07535;
+}
+
+.t-btn.danger {
+  color: #b42318;
+  border-color: #f3c3bd;
+}
+
+.t-btn.small {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.t-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.t-head .t-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+
+.t-input,
+.t-select,
+.t-textarea {
+  border: 1px solid #dccdb2;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 16px;
+  font-family: var(--ui);
+  background: #fffdf9;
+  color: #2d2418;
+}
+
+.t-textarea {
+  font-family: var(--read);
+  font-size: 18px;
+  width: 100%;
+  min-height: 70px;
+  resize: vertical;
+}
+
+.t-input:focus,
+.t-select:focus,
+.t-textarea:focus {
+  outline: 2px solid #ffb627;
+  border-color: #ffb627;
+}
+
+.t-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.t-field > label,
+.t-label {
+  font-weight: 600;
+  font-size: 15px;
+  color: #5c4a36;
+}
+
+.t-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.t-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.t-table th {
+  text-align: left;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8a7660;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-bottom: 1px solid #eadfcb;
+  white-space: nowrap;
+}
+
+.t-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #f3ead9;
+  vertical-align: middle;
+}
+
+.t-table tr:hover td {
+  background: #fffaf0;
+}
+
+.t-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.t-name .avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 22px;
+  box-shadow: none;
+}
+
+.t-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #c2531f;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #e2d3b9;
+  background: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+  font-family: var(--ui);
+}
+
+.chip.on {
+  background: #fff1dc;
+  border-color: #ff8a4c;
+  color: #a6431a;
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toggle {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  border: none;
+  background: #d9cdb8;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+
+.toggle.on {
+  background: #0aac23;
+}
+
+.toggle.on::after {
+  transform: translateX(20px);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.stat {
+  background: #fff;
+  border: 1px solid #eee2cc;
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+
+.stat .v {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat .k {
+  color: #8a7660;
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+/* Mastery cells: percent + icon + word, color is never alone */
+.m-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+  border: 1px solid transparent;
+  cursor: default;
+}
+
+.m-cell small {
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.m-good {
+  background: #e3f6e6;
+  border-color: #9bd8a5;
+  color: #0b5d18;
+}
+
+.m-warn {
+  background: #fff4d6;
+  border-color: #f5cf73;
+  color: #7a5400;
+}
+
+.m-crit {
+  background: #fde4e4;
+  border-color: #f0a7a7;
+  color: #9c1f20;
+}
+
+.m-none {
+  color: #b8a890;
+  font-weight: 500;
+}
+
+.grid-wrap {
+  overflow-x: auto;
+}
+
+.grid-wrap table th.rot {
+  white-space: normal;
+  min-width: 80px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  text-align: center;
+}
+
+.legend-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: #6b5844;
+  margin-bottom: 10px;
+  align-items: center;
+}
+
+.t-modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(40, 25, 5, 0.4);
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 40px 16px;
+  overflow-y: auto;
+}
+
+.t-modal {
+  background: #fff;
+  border-radius: 18px;
+  padding: 22px 24px;
+  width: min(760px, 100%);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+.t-modal h2 {
+  margin: 0 0 16px;
+  font-size: 22px;
+}
+
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.choice-card {
+  border: 2px solid #eadfcb;
+  border-radius: 14px;
+  padding: 12px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--ui);
+  font-size: 15px;
+}
+
+.choice-card.on {
+  border-color: #ff8a4c;
+  background: #fff4e8;
+}
+
+.choice-card .ic {
+  font-size: 28px;
+}
+
+.choice-card b {
+  display: block;
+  font-size: 16px;
+  margin: 4px 0 2px;
+}
+
+.decode {
+  font-family: var(--read);
+  font-size: 18px;
+  line-height: 1.8;
+  background: #fffaf0;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.decode .bad {
+  background: #fde4e4;
+  border-bottom: 2px dashed #dc3c3d;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+.decode .sight {
+  color: #5b4bd1;
+}
+
+.page-edit {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+
+.chart-box {
+  position: relative;
+}
+
+.chart-tip {
+  position: absolute;
+  pointer-events: none;
+  background: #2d2418;
+  color: #fff;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 12px));
+  z-index: 5;
+}
+
+.t-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(180deg, #ffe3a3, #ffc98f);
+}
+
+.t-login .t-card {
+  width: min(520px, 100%);
+}
+
+.copy-box {
+  display: flex;
+  gap: 8px;
+}
+
+.copy-box input {
+  flex: 1;
+  font-size: 14px;
+}
+
+@media print {
+  .t-head,
+  .t-tabs,
+  .no-print {
+    display: none !important;
+  }
+  .t-body {
+    padding: 0;
+  }
+  .t-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+}
