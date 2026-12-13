@@ -182,7 +182,7 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
           role="button"
           aria-label="Hear the word"
           initial={{ scale: 0.2, rotate: -25, opacity: 0 }}
-          animate={win ? { scale: [1, 1.18, 1], rotate: [0, -6, 6, 0] } : { scale: 1, rotate: 0, opacity: 1 }}
+          animate={win ? { scale: [1, 1.18, 1], rotate: [0, -6, 6, 0], opacity: 1 } : { scale: 1, rotate: 0, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 380, damping: 15 }}
           whileTap={{ scale: 0.92 }}
         >
