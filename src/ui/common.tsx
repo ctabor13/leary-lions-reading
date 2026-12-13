@@ -2,7 +2,9 @@ import { motion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { MASCOT } from '../config';
 import { ART } from '../data/art';
+import { L } from '../lib/lines';
 import { sfx } from '../lib/sound';
+import { say } from '../lib/speech';
 
 export type Mood = 'idle' | 'happy' | 'oops' | 'think' | 'talk';
 
@@ -155,11 +157,43 @@ export function Lion({ mood = 'idle', size = 140 }: { mood?: Mood; size?: number
   );
 }
 
-/** The lion with a speech bubble. */
+const TRICKS = ['trick-spin', 'trick-hop', 'trick-wiggle', 'trick-flip'];
+
+/** The lion with a speech bubble. Tap Leo and he does a trick; now and then he does one on his own. */
 export function Guide({ text, mood = 'idle', size = 120 }: { text?: ReactNode; mood?: Mood; size?: number }) {
+  const [trick, setTrick] = useState('');
+  const [laugh, setLaugh] = useState(false);
+  const busy = useRef(false);
+  const doTrick = (t = TRICKS[Math.floor(Math.random() * TRICKS.length)]) => {
+    if (busy.current) return;
+    busy.current = true;
+    setTrick(t);
+    setTimeout(() => {
+      setTrick('');
+      busy.current = false;
+    }, 900);
+  };
+  useEffect(() => {
+    if (mood !== 'idle') return;
+    const t = setTimeout(() => doTrick(), 9000 + Math.random() * 9000);
+    return () => clearTimeout(t);
+  }, [mood, trick]);
   return (
     <div className="guide">
-      <Lion mood={mood} size={size} />
+      <span
+        className={`leo-tap ${trick}`}
+        role="button"
+        aria-label="Leo"
+        onClick={() => {
+          sfx.boing();
+          setLaugh(true);
+          setTimeout(() => setLaugh(false), 1200);
+          doTrick();
+          void say(L.tickle());
+        }}
+      >
+        <Lion mood={laugh ? 'happy' : mood} size={size} />
+      </span>
       {text && (
         <motion.div
           className="bubble"
@@ -238,7 +272,49 @@ export function World({ children }: { children: ReactNode }) {
           return <path key={i} className="tuft" d={`M${x} ${y} q-6 -26 -14 -34 M${x} ${y} q2 -30 0 -42 M${x} ${y} q8 -24 16 -32`} stroke="#a87424" strokeWidth="4" fill="none" strokeLinecap="round" style={{ animationDelay: `${(i % 5) * 0.4}s` }} />;
         })}
       </svg>
+      <Wanderers />
       <div className="world-inner">{children}</div>
+    </div>
+  );
+}
+
+const WALKERS = ['🦒', '🐘', '🦓', '🦏', '🐆', '🦛', '🐪', '🦬'];
+
+/** Now and then an animal strolls across the far savanna. Tap it and it hops. */
+function Wanderers() {
+  const [walker, setWalker] = useState<{ e: string; id: number; dir: 1 | -1; dur: number } | null>(null);
+  const [hop, setHop] = useState(0);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const next = (first = false) => {
+      t = setTimeout(() => {
+        const dur = 22 + Math.random() * 12;
+        setWalker({ e: WALKERS[Math.floor(Math.random() * WALKERS.length)], id: Date.now(), dir: Math.random() < 0.5 ? 1 : -1, dur });
+        t = setTimeout(() => {
+          setWalker(null);
+          next();
+        }, dur * 1000);
+      }, first ? 3000 : 8000 + Math.random() * 14000);
+    };
+    next(true);
+    return () => clearTimeout(t);
+  }, []);
+  if (!walker) return null;
+  return (
+    <div
+      key={walker.id}
+      className="walker"
+      style={{ animationDuration: `${walker.dur}s`, animationName: walker.dir === 1 ? 'walk-right' : 'walk-left' }}
+      onClick={() => {
+        sfx.boing();
+        setHop((h) => h + 1);
+      }}
+    >
+      <span key={hop} className={hop ? 'walker-hop' : ''} style={{ display: 'inline-block', transform: walker.dir === 1 ? 'scaleX(-1)' : undefined }}>
+        <span className="walker-step">
+          <Pic e={walker.e} size={58} />
+        </span>
+      </span>
     </div>
   );
 }
@@ -258,24 +334,7 @@ export function Avatar({ pic, size, className = '' }: { pic: string; size?: 'xl'
   );
 }
 
-/** Ranks kids grow through as they collect stars. */
-export const RANKS = [
-  { at: 0, name: 'Little Cub', pic: '🐾' },
-  { at: 25, name: 'Brave Cub', pic: '⭐' },
-  { at: 75, name: 'Young Lion', pic: '🌟' },
-  { at: 150, name: 'Mighty Lion', pic: '🏅' },
-  { at: 300, name: 'Lion Leader', pic: '👑' },
-  { at: 500, name: 'Lion Legend', pic: '🏆' },
-];
-
-export function rankFor(stars: number) {
-  let i = 0;
-  while (i + 1 < RANKS.length && stars >= RANKS[i + 1].at) i++;
-  const cur = RANKS[i];
-  const next = RANKS[i + 1];
-  const pct = next ? (stars - cur.at) / (next.at - cur.at) : 1;
-  return { ...cur, next, pct };
-}
+export { RANKS, rankFor } from '../data/fun';
 
 /** The star counter. Its star is the target that flying stars land on (id "star-target"). */
 export function StarCount({ stars }: { stars: number }) {
@@ -374,4 +433,33 @@ export function flyStar(from: Element | null | undefined, to: Element | null | u
     img.remove();
     onArrive?.();
   };
+}
+
+/** Pictures that pop out of a point and float up, fading (for right answers and surprises). */
+export function popPics(x: number, y: number, pics: string[], count = 6) {
+  for (let i = 0; i < count; i++) {
+    const img = document.createElement('img');
+    img.src = artUrl(pics[i % pics.length]);
+    img.className = 'pop-pic';
+    document.body.appendChild(img);
+    const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+    const dist = 90 + Math.random() * 130;
+    const dx = Math.cos(ang) * dist;
+    const dy = Math.sin(ang) * dist;
+    const size = 0.6 + Math.random() * 0.6;
+    const anim = img.animate(
+      [
+        { transform: `translate(${x - 28}px, ${y - 28}px) scale(0.2) rotate(0deg)`, opacity: 1 },
+        { transform: `translate(${x - 28 + dx}px, ${y - 28 + dy}px) scale(${size}) rotate(${(Math.random() - 0.5) * 60}deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${x - 28 + dx * 1.1}px, ${y - 28 + dy - 60}px) scale(${size * 0.9}) rotate(${(Math.random() - 0.5) * 90}deg)`, opacity: 0 },
+      ],
+      { duration: 1100 + Math.random() * 400, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' },
+    );
+    anim.onfinish = () => img.remove();
+  }
+}
+
+/** A size that follows the screen height (Chromebook screens are short). */
+export function vh(pct: number, min: number, max: number) {
+  return Math.round(Math.max(min, Math.min(max, (innerHeight * pct) / 100)));
 }

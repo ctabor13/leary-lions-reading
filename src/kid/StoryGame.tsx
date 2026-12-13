@@ -8,7 +8,7 @@ import { L, storyWord } from '../lib/lines';
 import { hush, preload, say, sayTracked } from '../lib/speech';
 import type { ActivitySpec, CustomStory } from '../types';
 import { Btn, Pic } from '../ui/common';
-import { cheer, RoundShell, useRound, type RoundOutcome } from './round';
+import { RoundShell, sayThen, useRound, type RoundOutcome } from './round';
 import { Mark, vh } from './SoundGame';
 
 const COVER_COLORS = ['#ff7a59', '#8f6bff', '#2ec4b6', '#ff4f8b', '#3a86ff', '#f9844a', '#43aa8b', '#b5179e'];
@@ -334,19 +334,14 @@ function Quiz(props: { story: BuiltStory; readAloud: boolean; stars: number; onE
     if (picked !== null) return;
     setPicked(i);
     const ok = i === q.answer;
-    round.record({ item: q.q, answer: q.choices[i], correct: ok, tries: 1 });
-    if (ok) {
-      round.setMood('happy');
-      cheer(refs.current[i], L.storyRight());
-    } else {
-      sfx.wrong();
-      round.setMood('oops');
-      void say(L.storyWrong(q.choices[q.answer]));
-    }
-    setTimeout(() => {
+    const d = { item: q.q, answer: q.choices[i], correct: ok, tries: 1 };
+    const done = ok
+      ? round.win(refs.current[i], d, L.storyRight())
+      : (round.record(d), sfx.wrong(), round.setMood('oops'), sayThen(L.storyWrong(q.choices[q.answer]), 2600));
+    void done.then(() => {
       round.setMood('idle');
       round.next();
-    }, ok ? 2000 : 3200);
+    });
   };
 
   return (

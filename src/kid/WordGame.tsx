@@ -6,7 +6,7 @@ import { L } from '../lib/lines';
 import { hush, preload, say } from '../lib/speech';
 import type { ActivitySpec, WordMode } from '../types';
 import { Pic } from '../ui/common';
-import { cheer, RoundShell, useRound, type RoundOutcome } from './round';
+import { RoundShell, sayThen, useRound, type RoundOutcome } from './round';
 import { vh } from './SoundGame';
 import { TileBoard, type TileT } from './TileBoard';
 
@@ -43,6 +43,7 @@ export function WordGame(props: { spec: ActivitySpec; stars: number; onExit: () 
       onExit={props.onExit}
       mood={round.mood}
       streak={round.streakShow}
+      golden={round.isGolden}
       guideText={cur.mode === 'picture' ? 'Spell the picture!' : 'Listen and build it!'}
     >
       <BuildOne key={round.index} word={cur.w} mode={cur.mode} chunks={chunks} round={round} first={round.index === 0} />
@@ -69,15 +70,16 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
   const [glow, setGlow] = useState<string | undefined>();
   const box = useRef<HTMLDivElement>(null);
 
-  const prompt = () => {
-    if (mode === 'listen') return say(props.first ? L.buildListenFirst(word.word) : L.buildListen(word.word));
-    return say(props.first ? L.buildPictureFirst() : L.buildPicture());
+  const prompt = (lead: string[] = []) => {
+    if (mode === 'listen') return say([...lead, ...(props.first ? L.buildListenFirst(word.word) : L.buildListen(word.word))]);
+    return say([...lead, ...(props.first ? L.buildPictureFirst() : L.buildPicture())]);
   };
 
   useEffect(() => {
     round.setMood('talk');
     preload(L.built(word.word), L.word(word.word), L.buildAlmost(word.word), L.buildClose(word.word));
-    const t = setTimeout(() => void prompt(), 300);
+    const lead = round.lead();
+    const t = setTimeout(() => void prompt(lead), 300);
     const m = setTimeout(() => round.setMood('idle'), 2200);
     return () => {
       clearTimeout(t);
@@ -95,11 +97,7 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
     if (got.join('') === word.word) {
       setWin(true);
       setLocked(answer.map(() => true));
-      round.setMood('happy');
-      cheer(box.current);
-      setTimeout(() => void say(L.built(word.word)), 300);
-      round.record({ item: word.word, answer: got.join(''), correct: true, tries: n });
-      setTimeout(() => round.next(), 2600);
+      void round.win(box.current, { item: word.word, answer: got.join(''), correct: true, tries: n }, L.built(word.word)).then(round.next);
       return;
     }
     sfx.wrong();
@@ -128,8 +126,7 @@ function BuildOne(props: { word: Word; mode: 'picture' | 'listen'; chunks: boole
         setSlots(answer.map(mk));
         setLocked(answer.map(() => true));
         setWin(true);
-        void say(L.buildReveal(word.word, answer));
-        setTimeout(() => round.next(), 3600);
+        void sayThen(L.buildReveal(word.word, answer), 3000).then(round.next);
       } else if (n === 2) {
         // Show the next tile that belongs.
         const firstEmpty = keep.findIndex((t) => !t);

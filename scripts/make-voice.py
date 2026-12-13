@@ -23,10 +23,10 @@ import soundfile as sf
 from kokoro_onnx import Kokoro
 
 VOICE = "af_heart"
-SPEED = 0.92
-READ_SPEED = 0.82  # story pages, read along word by word, go a little slower
+SPEED = 0.8
+READ_SPEED = 0.68  # story pages, read along word by word, go a little slower
 SR = 24000
-SENTENCE_GAP = 0.32  # seconds of quiet between sentences on a story page
+SENTENCE_GAP = 0.7  # seconds of quiet between sentences on a story page
 PAD = 0.04
 
 

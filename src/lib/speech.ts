@@ -155,7 +155,7 @@ function stopAll() {
 }
 
 /** Say a line (one part or several). Resolves when it's finished or interrupted. */
-export async function say(line: Parts, onPart?: (i: number) => void, gapMs = 140): Promise<void> {
+export async function say(line: Parts, onPart?: (i: number) => void, gapMs = 320): Promise<void> {
   stopAll();
   const my = seq;
   await loadManifest();

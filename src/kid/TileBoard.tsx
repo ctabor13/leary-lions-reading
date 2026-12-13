@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { sparkles } from '../lib/confetti';
 import { sfx } from '../lib/sound';
 import { say } from '../lib/speech';
 
@@ -88,6 +89,8 @@ export function TileBoard(props: {
     setDrag(null);
     if (target !== null) {
       sfx.snap();
+      const r = slotRefs.current[target]?.getBoundingClientRect();
+      if (r) sparkles(r.left + r.width / 2, r.top + r.height / 2, 8);
       props.onDrop(s.tile.id, target);
     } else if (s.from !== 'tray') {
       sfx.whoosh();

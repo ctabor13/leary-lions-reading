@@ -6,8 +6,8 @@ import { sfx } from '../lib/sound';
 import { L, tileParts } from '../lib/lines';
 import { hush, preload, say, sayAll } from '../lib/speech';
 import type { ActivitySpec, SoundSkill } from '../types';
-import { Pic } from '../ui/common';
-import { cheer, RoundShell, useRound, type RoundOutcome } from './round';
+import { Pic, vh } from '../ui/common';
+import { RoundShell, sayThen, useRound, type RoundOutcome } from './round';
 import { TileBoard, type TileT } from './TileBoard';
 
 export function SoundGame(props: { spec: ActivitySpec; stars: number; onExit: () => void; onFinish: (o: RoundOutcome) => void }) {
@@ -42,6 +42,7 @@ export function SoundGame(props: { spec: ActivitySpec; stars: number; onExit: ()
       onExit={props.onExit}
       mood={round.mood}
       streak={round.streakShow}
+      golden={round.isGolden}
       guideText={item.kind === 'chain' ? 'Change one letter!' : item.display}
     >
       {item.kind === 'choice' ? (
@@ -64,16 +65,18 @@ function ChoiceRound({ item, round }: { item: ChoiceItem; round: Round }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const busy = right || reveal;
 
-  const speakPrompt = () => {
+  const speakPrompt = (lead: string[] = []) => {
     if (item.readChoices) {
-      void sayAll([...item.prompt, ...item.choices.map((c) => c.say)], 300, (i) => setReading(i < 0 ? -1 : i - item.prompt.length));
-    } else void say(item.prompt);
+      const before = lead.length + item.prompt.length;
+      void sayAll([...lead, ...item.prompt, ...item.choices.map((c) => c.say)], 380, (i) => setReading(i < 0 ? -1 : i - before));
+    } else void say([...lead, ...item.prompt]);
   };
 
   useEffect(() => {
     round.setMood('talk');
-    preload(item.praise, [...L.thisOne(), item.choices[item.answer].say], L.oops());
-    const t = setTimeout(speakPrompt, 300);
+    preload(item.praise, [...L.thisOne(), item.choices[item.answer].say]);
+    const lead = round.lead();
+    const t = setTimeout(() => speakPrompt(lead), 300);
     const m = setTimeout(() => round.setMood('idle'), 2200);
     return () => {
       clearTimeout(t);
@@ -90,10 +93,7 @@ function ChoiceRound({ item, round }: { item: ChoiceItem; round: Round }) {
     setTries(n);
     if (i === item.answer) {
       setRight(true);
-      round.setMood('happy');
-      cheer(refs.current[i], item.praise);
-      round.record({ item: item.item, answer: item.choices[i].label, correct: true, tries: n });
-      setTimeout(() => round.next(), 2300);
+      void round.win(refs.current[i], { item: item.item, answer: item.choices[i].label, correct: true, tries: n }, item.praise).then(round.next);
     } else {
       sfx.wrong();
       round.setMood('oops');
@@ -101,8 +101,7 @@ function ChoiceRound({ item, round }: { item: ChoiceItem; round: Round }) {
       if (n >= 2) {
         setReveal(true);
         round.record({ item: item.item, answer: item.choices[i].label, correct: false, tries: n });
-        void say([...L.thisOne(), item.choices[item.answer].say]);
-        setTimeout(() => round.next(), 2800);
+        void sayThen([...L.thisOne(), item.choices[item.answer].say], 2200).then(round.next);
       } else {
         void say(item.readChoices ? [...L.notQuiteTryAgain(), ...item.prompt] : L.oops());
         setTimeout(() => round.setMood('think'), 700);
@@ -184,10 +183,7 @@ export function Mark({ ok }: { ok?: boolean }) {
   );
 }
 
-/** A size that follows the screen height (Chromebook screens are short). */
-export function vh(pct: number, min: number, max: number) {
-  return Math.round(Math.max(min, Math.min(max, (innerHeight * pct) / 100)));
-}
+export { vh } from '../ui/common';
 
 let tid = 0;
 const mk = (text: string): TileT => ({ id: 't' + tid++, text });
@@ -207,11 +203,12 @@ function ChainRound({ item, round, first }: { item: ChainItem; round: Round; fir
   const from = item.from.join('');
   const to = item.to.join('');
 
-  const prompt = () => say(first ? L.chainIntro(from, to) : L.chainNext(from, to));
+  const prompt = (lead: string[] = []) => say([...lead, ...(first ? L.chainIntro(from, to) : L.chainNext(from, to))]);
 
   useEffect(() => {
     round.setMood('talk');
-    const t = setTimeout(prompt, 300);
+    const lead = round.lead();
+    const t = setTimeout(() => void prompt(lead), 300);
     const m = setTimeout(() => round.setMood('idle'), 2500);
     return () => {
       clearTimeout(t);
@@ -234,10 +231,7 @@ function ChainRound({ item, round, first }: { item: ChainItem; round: Round; fir
     if (word === to) {
       setTray((tr) => tr.map((t) => (t?.id === tileId ? null : t)));
       setWin(true);
-      round.setMood('happy');
-      cheer(box.current, L.chainRight(to));
-      round.record({ item: `${from}→${to}`, answer: word, correct: true, tries: n });
-      setTimeout(() => round.next(), 2200);
+      void round.win(box.current, { item: `${from}→${to}`, answer: word, correct: true, tries: n }, L.chainRight(to)).then(round.next);
     } else {
       sfx.wrong();
       round.setMood('oops');
@@ -257,8 +251,7 @@ function ChainRound({ item, round, first }: { item: ChainItem; round: Round; fir
         setTimeout(() => {
           setSlots(item.to.map(mk));
           setWin(true);
-          void say(L.chainReveal(to));
-          setTimeout(() => round.next(), 2400);
+          void sayThen(L.chainReveal(to), 2000).then(round.next);
         }, 700);
       }
     }

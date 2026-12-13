@@ -3,13 +3,15 @@ import { APP_NAME } from '../config';
 import { SOUND_SKILLS, soundSkill } from '../data/phonics';
 import { patternInfo, PATTERNS, picFor } from '../data/words';
 import { api, flushResults, localDate, saveResult } from '../lib/api';
-import { burst } from '../lib/confetti';
 import { sfx, unlockAudio } from '../lib/sound';
 import { L } from '../lib/lines';
 import { hush, say } from '../lib/speech';
 import type { ActivitySpec, Assignment, ClassInfo, Level, ResultRow, Student, StudentHome } from '../types';
 import { Avatar, AVATARS, Btn, Guide, Loading, Pic, rankFor, StarCount, World } from '../ui/common';
 import { vh } from './SoundGame';
+import { STARS_PER_STICKER, stickerCount, stickerOrder, STICKERS } from '../data/fun';
+import { motion } from 'motion/react';
+import { burst } from '../lib/confetti';
 import { RoundEnd, starsFor, type RoundOutcome } from './round';
 import { SoundGame } from './SoundGame';
 import { StoryGame } from './StoryGame';
@@ -242,6 +244,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
   const [end, setEnd] = useState<{ outcome: RoundOutcome; screen: Screen & { kind: 'play' } } | null>(null);
   const [extraStars, setExtraStars] = useState(0);
   const [playKey, setPlayKey] = useState(0);
+  const [book, setBook] = useState(false);
 
   const load = useCallback(() => {
     api.home(classId, studentId).then(
@@ -335,6 +338,8 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
           <RoundEnd
             name={home.student.name}
             details={end.outcome.details}
+            studentId={studentId}
+            totalStars={stars}
             onHome={goHome}
             onAgain={() => {
               setEnd(null);
@@ -368,12 +373,16 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
           </div>
         </div>
         <div className="spacer" />
+        <Btn color="grape" icon="📒" onClick={() => { setBook(true); void say(L.stickerBook()); }} aria-label="My stickers" style={{ fontSize: 20, padding: '8px 16px' }}>
+          {stickerCount(stars)}
+        </Btn>
         <StarCount stars={stars} />
         <Btn color="white" round small icon="👋" onClick={() => { hush(); onSignOut(); }} aria-label="Not me" />
       </div>
 
       {screen.kind === 'home' && (
-        <div className="center-col" style={{ justifyContent: 'flex-start', gap: 26 }}>
+        <div className="center-col" style={{ justifyContent: 'flex-start', gap: 22 }}>
+          <Guide text={`Hi, ${home.student.name}! ${home.assignments.length ? 'Pick a mission!' : 'What should we play?'}`} mood="idle" size={vh(15, 80, 120)} />
           {home.assignments.length > 0 && (
             <>
               <div className="section-title">
@@ -431,6 +440,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
       )}
 
       {screen.kind === 'hub' && <Hub level={screen.level} onBack={() => setScreen({ kind: 'home' })} onPlay={(s) => play(s)} />}
+      {book && <StickerBook studentId={studentId} stars={stars} onClose={() => { hush(); setBook(false); }} />}
     </World>
   );
 }
@@ -481,6 +491,55 @@ function Hub({ level, onBack, onPlay }: { level: Level; onBack: () => void; onPl
             </button>
           ))}
       </div>
+    </div>
+  );
+}
+
+/** Every sticker this child has earned, plus shadows of the ones still to find. */
+function StickerBook({ studentId, stars, onClose }: { studentId: string; stars: number; onClose: () => void }) {
+  const order = stickerOrder(studentId);
+  const have = stickerCount(stars);
+  const toNext = STARS_PER_STICKER - (stars % STARS_PER_STICKER);
+  return (
+    <div className="overlay" onClick={onClose}>
+      <motion.div
+        className="win-card sticker-book"
+        onClick={(e) => e.stopPropagation()}
+        initial={{ scale: 0.5, rotate: -6, opacity: 0 }}
+        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 18 }}
+      >
+        <h2 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+          <Pic e="📒" size={44} /> My Sticker Book
+        </h2>
+        <div className="t-sub">
+          {have} of {STICKERS.length} stickers · {toNext} more {toNext === 1 ? 'star' : 'stars'} to the next one
+        </div>
+        <div className="sticker-grid">
+          {order.map((st, i) => (
+            <motion.button
+              key={st}
+              className={`sticker-slot ${i < have ? 'got' : ''}`}
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: Math.min(i, 30) * 0.015, type: 'spring', stiffness: 400, damping: 15 }}
+              whileHover={i < have ? { scale: 1.15, rotate: -8 } : undefined}
+              whileTap={i < have ? { scale: 0.85, rotate: 12 } : undefined}
+              onClick={(e) => {
+                if (i >= have) return;
+                sfx.sparkle();
+                const r = e.currentTarget.getBoundingClientRect();
+                burst(r.left + r.width / 2, r.top + r.height / 2, 24);
+              }}
+            >
+              <Pic e={st} size={52} />
+            </motion.button>
+          ))}
+        </div>
+        <Btn color="sky" icon="🏠" onClick={onClose}>
+          Back
+        </Btn>
+      </motion.div>
     </div>
   );
 }

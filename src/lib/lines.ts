@@ -7,6 +7,36 @@ export type Parts = string[];
 /** Titles for the end-of-round celebration. */
 export const CHEERS = ['Roar-some!', 'Amazing!', 'You did it!', 'Super star!', 'Way to go!', 'Fantastic!'];
 
+// Pools Leo picks from, so kids don't hear the same thing over and over.
+export const PRAISE = [
+  'Yes!', 'Great job!', 'You got it!', 'Awesome!', 'Super!', 'Way to go!', 'Nice work!', 'Roar-some!', 'Wow!', 'Perfect!',
+  "You're a star!", 'High five!', 'Fantastic!', 'Excellent!', "That's right!", 'Look at you go!', 'Amazing!', 'Woo-hoo!',
+  'You nailed it!', 'Super duper!',
+];
+export const RETRY = [
+  'Oops! Try again.', 'Not quite. Try again!', 'Almost! Give it another try.', "Hmm, let's try that again.",
+  'So close! One more time.', 'Good try! Try once more.', "Uh-oh! Let's try again.", "Nice try! You've got this.",
+];
+export const STARTS = ["Let's go!", 'Ready? Here we go!', "Let's do this!", 'Time to play!'];
+export const HALFWAY = ['Halfway there!', "You're halfway done!", 'Keep it up! Halfway there!'];
+export const LAST = ['Last one!', 'Here comes the last one!', 'One more to go!'];
+export const STREAKS: Record<number, string> = {
+  3: 'Three in a row! You are on fire!',
+  5: 'Five in a row! Unstoppable!',
+  8: 'Eight in a row! You are a reading lion!',
+};
+export const TICKLES = ['Hee hee! That tickles!', 'Roar!', 'Hi, friend!', 'Boop!', 'I love reading with you!', "You're doing great!", 'Wheee!'];
+
+const recent = new Map<string[], string[]>();
+/** A random line from a pool, never one of the last few said. */
+export function pick(pool: string[]): string {
+  const last = recent.get(pool) ?? [];
+  const fresh = pool.filter((x) => !last.includes(x));
+  const choice = fresh[Math.floor(Math.random() * fresh.length)] ?? pool[0];
+  recent.set(pool, [...last, choice].slice(-Math.min(4, pool.length - 1)));
+  return choice;
+}
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** How a letter is said on its own: "B." reads as "bee". */
@@ -32,7 +62,8 @@ export const L = {
   skillName: (kid: string): Parts => [kid + '!'],
 
   // Shared
-  oops: (): Parts => ['Oops! Try again.'],
+  oops: (): Parts => [pick(RETRY)],
+  praise: (): Parts => [pick(PRAISE)],
   keepGoing: (): Parts => ["Let's keep going!"],
   yes: (): Parts => ['Yes!'],
   roundEnd: (title: string, stars: number): Parts => [title, `You earned ${stars} ${stars === 1 ? 'star' : 'stars'}!`],
@@ -40,27 +71,27 @@ export const L = {
   // Sound Builder
   findLetter: (l: string): Parts => [`Find the letter ${l.toUpperCase()}.`],
   findPartner: (l: string): Parts => [`Find the little letter that goes with big ${l.toUpperCase()}.`],
-  thatsLetter: (l: string): Parts => [`Yes! That's ${l.toUpperCase()}.`],
+  thatsLetter: (l: string): Parts => [`That's ${l.toUpperCase()}.`],
   firstSoundOfKeyword: (word: string, where: 'first' | 'last'): Parts => [cap(word) + '.', `Which letter makes the ${where} sound in ${word}?`],
   keywordPraise: (word: string, where: 'first' | 'last', l: string): Parts => [
-    `Yes! ${cap(word)} ${where === 'first' ? 'starts' : 'ends'} with ${l.toUpperCase()}.`,
+    `${cap(word)} ${where === 'first' ? 'starts' : 'ends'} with ${l.toUpperCase()}.`,
   ],
   edgeSound: (word: string, which: 'first' | 'last'): Parts => [cap(word) + '.', `What is the ${which} sound in ${word}?`],
   edgePraise: (word: string, which: 'first' | 'last', l: string): Parts => [
-    `Yes! ${cap(word)} ${which === 'first' ? 'starts' : 'ends'} with ${l.toUpperCase()}.`,
+    `${cap(word)} ${which === 'first' ? 'starts' : 'ends'} with ${l.toUpperCase()}.`,
   ],
   middleSound: (word: string): Parts => [cap(word) + '.', `What sound is in the middle of ${word}?`],
-  middlePraise: (word: string, v: string): Parts => [`Yes! ${cap(word)} has ${v.toUpperCase()} in the middle.`],
+  middlePraise: (word: string, v: string): Parts => [`${cap(word)} has ${v.toUpperCase()} in the middle.`],
   rhymeWith: (word: string): Parts => [`Which one rhymes with ${word}?`],
-  rhymePraise: (a: string, b: string): Parts => ['Yes!', cap(a) + '.', cap(b) + '.', 'They rhyme!'],
+  rhymePraise: (a: string, b: string): Parts => [cap(a) + '.', cap(b) + '.', 'They rhyme!'],
   word: (w: string): Parts => [cap(w) + '.'],
   thisOne: (): Parts => ['This one!'],
-  notQuiteTryAgain: (): Parts => ['Not quite. Try again!'],
+  notQuiteTryAgain: (): Parts => [pick(RETRY)],
   chainIntro: (from: string, to: string): Parts => [`This says ${from}.`, `Change ${from} to ${to}.`, 'Drag a new letter on top of one letter.'],
   chainNext: (from: string, to: string): Parts => [`Now change ${from} to ${to}.`],
   chainTapSlot: (): Parts => ['Now tap the letter to change.'],
   chainWrong: (to: string, shiny: boolean): Parts => ["Hmm, that's not it.", `Let's make ${to}.`, shiny ? 'Try the shiny one!' : 'Try again!'],
-  chainRight: (to: string): Parts => ['Yes!', cap(to) + '!'],
+  chainRight: (to: string): Parts => [cap(to) + '!'],
   chainReveal: (to: string): Parts => [`It's ${to}.`, "Let's keep going!"],
 
   // Word Builder
@@ -68,7 +99,7 @@ export const L = {
   buildListen: (w: string): Parts => [cap(w) + '.', `Build the word ${w}.`],
   buildPictureFirst: (): Parts => ['What is this? Build the word with the tiles.'],
   buildPicture: (): Parts => ['Build the word for this picture.'],
-  built: (w: string): Parts => [cap(w) + '!', `You built ${w}!`],
+  built: (w: string): Parts => [`You built ${w}!`],
   buildReveal: (w: string, tiles: string[]): Parts => [`It's ${w}.`, ...tiles.flatMap(tileParts), cap(w) + '.', "Let's keep going!"],
   buildAlmost: (w: string | null): Parts => (w ? ['Almost!', cap(w) + '.', 'Try the shiny tile.'] : ['Almost! Try the shiny tile.']),
   buildClose: (w: string | null): Parts => (w ? ['Close! Listen.', cap(w) + '.'] : ['So close! Try again.']),
@@ -84,7 +115,21 @@ export const L = {
   title: (t: string): Parts => [t + '.'],
   questionsIntro: (readAloud: boolean): Parts => (readAloud ? ['Now some questions.'] : ['Now answer some questions about the story.']),
   question: (q: string, choices: string[]): Parts => [q, ...choices.map((c) => c.replace(/[.!?"]+$/g, '').replace(/^"/, '') + '?')],
-  storyRight: (): Parts => ['Yes! You got it!'],
+  storyRight: (): Parts => [],
+
+  // Round flow and fun
+  start: (): Parts => [pick(STARTS)],
+  halfway: (): Parts => [pick(HALFWAY)],
+  last: (): Parts => [pick(LAST)],
+  streak: (n: number): Parts => (STREAKS[n] ? [STREAKS[n]] : []),
+  tickle: (): Parts => [pick(TICKLES)],
+  golden: (): Parts => ['Golden question! Can you get it?'],
+  goldenWin: (): Parts => ['You got the golden question!'],
+  giftReady: (): Parts => ['You earned a surprise! Tap the present!'],
+  newSticker: (): Parts => ['Wow! A new sticker for your sticker book!'],
+  starsToSticker: (n: number): Parts => [n === 1 ? 'Just one more star until your next sticker!' : `${n} more stars until your next sticker!`],
+  rankUp: (rank: string): Parts => [`Hooray! You are a ${rank} now!`],
+  stickerBook: (): Parts => ['Here is your sticker book!'],
   storyWrong: (answer: string): Parts => ['Not quite. The answer is:', answer.replace(/^"|"$/g, '')],
 };
 

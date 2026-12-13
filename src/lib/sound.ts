@@ -119,10 +119,12 @@ export const sfx = {
     noise(0, 0.18, 0.12, 900, 0.7);
   },
   /** A right answer: a bright rising arpeggio with sparkles. */
-  correct() {
-    bell(C6, 0, 0.5);
-    bell(E6, 0.07, 0.5);
-    bell(G6, 0.14, 0.7);
+  correct(streak = 0) {
+    // Each answer in a row rings a little higher, like climbing a scale.
+    const k = Math.pow(2, (Math.min(streak, 8) * 2) / 12);
+    bell(C6 * k, 0, 0.5);
+    bell(E6 * k, 0.07, 0.5);
+    bell(G6 * k, 0.14, 0.7);
     for (let i = 0; i < 6; i++) tone({ freq: 2400 + Math.random() * 2600, start: 0.18 + i * 0.045, dur: 0.12, gain: 0.05 });
   },
   /** A wrong answer: a gentle, friendly "boing" that goes down. Never a buzzer. */
@@ -146,6 +148,21 @@ export const sfx = {
   /** A little rising "ding" for streaks and stickers. */
   sparkle() {
     [A5, C6, E6, A5 * 2].forEach((f, i) => bell(f, i * 0.06, 0.35, 0.1));
+  },
+  /** A cartoon "boing" for tapping Leo. */
+  boing() {
+    tone({ freq: 220, slideTo: 660, dur: 0.18, gain: 0.2, type: 'sine' });
+    tone({ freq: 660, slideTo: 330, start: 0.16, dur: 0.22, gain: 0.14, type: 'sine' });
+  },
+  /** A present popping open. */
+  pop() {
+    noise(0, 0.15, 0.4, 1200, 0.8);
+    tone({ freq: 300, slideTo: 1200, dur: 0.25, gain: 0.25, type: 'triangle' });
+    [C6, E6, G6, C7].forEach((f, i) => bell(f, 0.12 + i * 0.07, 0.5, 0.14));
+  },
+  /** A soft shake rattle (the present wiggling). */
+  rattle() {
+    for (let i = 0; i < 4; i++) noise(i * 0.06, 0.04, 0.18, 2500 + i * 300, 3);
   },
   /** A page turn in the story book. */
   page() {
