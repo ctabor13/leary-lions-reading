@@ -1752,3 +1752,38 @@ button {
   font-size: clamp(24px, 4.6vh, 34px);
   padding: clamp(12px, 2.4vh, 20px) 34px;
 }
+
+.teacher-corner {
+  position: fixed;
+  right: 12px;
+  bottom: 10px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: var(--ui);
+  font-size: 14px;
+  color: var(--ink-soft);
+  background: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.teacher-corner .hold-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: rgba(255, 138, 76, 0.35);
+  pointer-events: none;
+}
+.teacher-corner.holding .hold-fill {
+  width: 100%;
+  transition: width 1.2s linear;
+}

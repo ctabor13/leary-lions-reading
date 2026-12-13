@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { APP_NAME } from './config';
 import { KidApp } from './kid/KidApp';
 import { isDemo } from './lib/api';
@@ -39,10 +39,51 @@ export function App() {
   return (
     <>
       {route === 'welcome' && <Welcome onPlay={() => go('kid')} onTeacher={() => go('teacher')} />}
-      {route === 'kid' && <KidApp onTeacher={() => go('teacher')} />}
+      {route === 'kid' && (
+        <>
+          <KidApp onTeacher={() => go('teacher')} />
+          <TeacherCorner onOpen={() => go('teacher')} />
+        </>
+      )}
       {route === 'teacher' && <TeacherApp onExit={() => go('welcome')} />}
       {isDemo() && route !== 'teacher' && <div className="demo-flag">Try-it-out mode: saved on this device only</div>}
     </>
+  );
+}
+
+/** A small teacher button in the corner of kid screens. It opens on press-and-hold, so a tap by a child does nothing. */
+function TeacherCorner({ onOpen }: { onOpen: () => void }) {
+  const [holding, setHolding] = useState(false);
+  const [hint, setHint] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const start = () => {
+    setHolding(true);
+    timer.current = setTimeout(() => {
+      setHolding(false);
+      onOpen();
+    }, 1200);
+  };
+  const stop = () => {
+    if (holding) {
+      setHint(true);
+      setTimeout(() => setHint(false), 2200);
+    }
+    setHolding(false);
+    clearTimeout(timer.current);
+  };
+  return (
+    <button
+      className={`teacher-corner ${holding ? 'holding' : ''}`}
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => e.key === 'Enter' && onOpen()}
+      aria-label="Teacher page (press and hold)"
+    >
+      <Pic e="🍎" size={20} /> {hint ? 'Hold to open' : 'Teacher'}
+      <span className="hold-fill" />
+    </button>
   );
 }
 
