@@ -12,7 +12,7 @@ import { worldSay } from './events';
 import { sfx } from '../lib/sound';
 import { tileParts } from '../lib/lines';
 import { artUrl } from '../ui/common';
-import { Sign } from './Sign';
+import { FacingCamera, Sign } from './Sign';
 import { Lantern } from './Center';
 
 const flat = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
@@ -162,9 +162,9 @@ function PlaceShell(props: { id: PlaceId; missions: number; onPick: (id: PlaceId
         <group rotation-y={turn}>{props.children}</group>
       </group>
       <GlowRing color={p.color} />
-      <group position={[sx, heightAt(p.at[0] + sx, p.at[1] + sz) - heightAt(p.at[0], p.at[1]) - 0.1, sz]} rotation-y={Math.PI / 4}>
+      <FacingCamera center={p.at} offset={[sx, sz]}>
         <Sign text={p.name} icon={p.icon} width={props.signWidth ?? 5.6} lift={1.1} wood={p.color} color="#ffffff" />
-      </group>
+      </FacingCamera>
       <Badge color={p.color} icon={p.icon} y={badgeY} />
       {props.missions > 0 && (
         <group ref={star}>

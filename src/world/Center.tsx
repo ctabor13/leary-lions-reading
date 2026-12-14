@@ -7,7 +7,7 @@ import { sfx } from '../lib/sound';
 import { worldSay } from './events';
 import { heightAt, PATHS, PLAT_H, PLAT_R, rand, RING, STREAM, uv, WATCHTOWER } from './ground';
 import { Critter, Hippo } from './Places';
-import { Sign } from './Sign';
+import { FacingCamera, Sign } from './Sign';
 import { Flag } from './Village';
 import { LilyPads } from './Water';
 import { useTier } from './quality';
@@ -142,23 +142,25 @@ export function BigSign() {
     if (g.current) g.current.rotation.z = Math.sin(wob.current * 14) * 0.05 * wob.current;
   });
   return (
-    <group position={[x, heightAt(x, z) - 0.1, z]} rotation-y={Math.PI / 4}>
-      <group ref={g}>
-        <Sign
-          text="LEARY LIONS"
-          icon="🦁"
-          width={6.2}
-          lift={0.35}
-          tall
-          wood="#e2b06e"
-          color="#7a3a12"
-          onTap={() => {
-            wob.current = 1;
-            sfx.whoosh2();
-            worldSay('We are the Leary Lions! Roar!', ['We are the Leary Lions! Roar!']);
-          }}
-        />
-      </group>
+    <group position-y={heightAt(0, 0)}>
+      <FacingCamera center={[0, 0]} offset={[x, z]}>
+        <group ref={g}>
+          <Sign
+            text="LEARY LIONS"
+            icon="🦁"
+            width={6.2}
+            lift={0.35}
+            tall
+            wood="#e2b06e"
+            color="#7a3a12"
+            onTap={() => {
+              wob.current = 1;
+              sfx.whoosh2();
+              worldSay('We are the Leary Lions! Roar!', ['We are the Leary Lions! Roar!']);
+            }}
+          />
+        </group>
+      </FacingCamera>
     </group>
   );
 }

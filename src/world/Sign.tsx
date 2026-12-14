@@ -1,7 +1,9 @@
 // Carved wooden signs: a plank board on two posts, with the name burned in and a picture beside it.
-import { useEffect, useMemo } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { artUrl } from '../ui/common';
+import { heightAt } from './ground';
 
 const W = 1024;
 
@@ -157,4 +159,30 @@ export function Sign({ text, icon, width = 4.6, lift = 1.4, tall, wood, color, o
       </mesh>
     </group>
   );
+}
+
+const look = new THREE.Vector3();
+
+/**
+ * Keeps a sign in front of what it names and turned toward the camera, however the island is spun, so its name can
+ * always be read. `center` is the parent's spot in the world; `offset` is where the sign stands at the usual view
+ * (x, z from the center), which turns with the camera.
+ */
+export function FacingCamera({ center, offset, children }: { center: [number, number]; offset: [number, number]; children: ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  const { camera } = useThree();
+  const base = heightAt(...center);
+  useFrame(() => {
+    if (!g.current) return;
+    camera.getWorldDirection(look);
+    const yaw = Math.atan2(-look.x, -look.z);
+    const d = yaw - Math.PI / 4;
+    const c = Math.cos(d);
+    const s = Math.sin(d);
+    const x = offset[0] * c + offset[1] * s;
+    const z = -offset[0] * s + offset[1] * c;
+    g.current.position.set(x, heightAt(center[0] + x, center[1] + z) - base - 0.1, z);
+    g.current.rotation.y = yaw;
+  });
+  return <group ref={g}>{children}</group>;
 }
