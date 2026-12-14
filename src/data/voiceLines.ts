@@ -5,6 +5,7 @@ import { CVC_PATTERNS, tilesFor, WORDS, wordsFor } from './words';
 import { CHEERS, HALFWAY, L, LAST, letterClip, PRAISE, RETRY, STARTS, storyWord, STREAKS, TICKLES, type Parts } from '../lib/lines';
 import { RANKS, STARS_PER_STICKER } from './fun';
 import { ANIMAL_WORDS, SURPRISES } from '../world/surpriseData';
+import { DEN_ITEMS } from '../world/den';
 import { voiceKey } from '../lib/voiceKey';
 
 export function collectLines() {
@@ -31,6 +32,7 @@ export function collectLines() {
   for (const r of RANKS) add(L.rankUp(r.name));
   for (const p of ['sounds', 'words', 'stories', 'den'] as const) add(L.arrive(p));
   for (const s of SURPRISES) add(L.found(s.a, s.word, s.letter));
+  for (const it of DEN_ITEMS) add(L.bought(it.a, it.name));
   for (const v of Object.values(ANIMAL_WORDS)) add(L.animal(v.a, v.word, v.letter));
   add(L.buildAlmost(null));
   add(L.buildClose(null));

@@ -133,7 +133,7 @@ function LeoController({ ctrl, bubble, leoPos }: { ctrl: React.MutableRefObject<
           <Leo3D state={state} />
         </group>
         {bubble && (
-          <Html position={[0, 4.1, 0]} center zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
+          <Html position={[0, 4.1, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
             <div className="leo-bubble" key={bubble}>{bubble}</div>
           </Html>
         )}

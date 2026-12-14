@@ -8,6 +8,9 @@ import { Pic } from '../ui/common';
 import { rain } from '../lib/confetti';
 import { placeById, type PlaceId } from './ground';
 import { ANIMAL_WORDS, SURPRISES, type Surprise } from './surpriseData';
+import { loadDen, saveDen, type DenItem, type DenState } from './den';
+import { DenShop } from './DenShop';
+import { DenYard } from './DenYard';
 import { WorldScene, type WorldHandle } from './WorldScene';
 
 const LEVEL_PLACE: Record<Level, PlaceId> = { sounds: 'sounds', words: 'words', stories: 'stories' };
@@ -20,14 +23,24 @@ export default function WorldHome(props: {
   onPlay: (spec: ActivitySpec, assignment?: Assignment) => void;
   /** The free-play chooser for a level (skills or word types), shown in a panel. */
   renderHub: (level: 'sounds' | 'words', close: () => void) => ReactNode;
-  /** What the den panel shows. */
-  renderDen: (close: () => void) => ReactNode;
+  /** Total stars earned (kids spend them in the den shop). */
+  stars: number;
+  onBook: () => void;
 }) {
   const { home } = props;
   const world = useRef<WorldHandle>(null);
   const [bubble, setBubble] = useState(`Hi, ${home.student.name}! Tap a place to play!`);
   const [panel, setPanel] = useState<PlaceId | null>(null);
   const goingFor = useRef<Assignment | null>(null);
+  const [den, setDen] = useState<DenState>(() => loadDen(home.student.id));
+  const freshFrom = useRef(den.items.length);
+  const buy = (item: DenItem) => {
+    const next = { spent: den.spent + item.cost, items: [...den.items, item.id] };
+    setDen(next);
+    saveDen(home.student.id, next);
+    setBubble(`A new ${item.name}!`);
+    world.current?.cheer();
+  };
   const foundKey = `llr-found-${home.student.id}`;
   const [found, setFound] = useState<Set<string>>(() => {
     try {
@@ -109,7 +122,9 @@ export default function WorldHome(props: {
 
   return (
     <div className="world3d-wrap">
-      <WorldScene ref={world} missions={counts} onArrive={arrive} bubble={bubble} paused={props.paused} found={found} onFind={onFind} onAnimal={onAnimal} />
+      <WorldScene ref={world} missions={counts} onArrive={arrive} bubble={bubble} paused={props.paused} found={found} onFind={onFind} onAnimal={onAnimal}>
+        <DenYard items={den.items} freshFrom={freshFrom.current} />
+      </WorldScene>
       <div className="hud">
         {props.hud}
         <div className="explorer-chip">
@@ -161,7 +176,7 @@ export default function WorldHome(props: {
               onMission={(a) => props.onPlay(a, a)}
               onStories={() => props.onPlay({ level: 'stories', skill: 'read' })}
               renderHub={props.renderHub}
-              renderDen={props.renderDen}
+              den={<DenShop stars={props.stars} den={den} onBuy={buy} onBook={props.onBook} />}
             />
           </motion.div>
         )}
@@ -179,7 +194,7 @@ function PlacePanel(props: {
   onMission: (a: Assignment) => void;
   onStories: () => void;
   renderHub: (level: 'sounds' | 'words', close: () => void) => ReactNode;
-  renderDen: (close: () => void) => ReactNode;
+  den: ReactNode;
 }) {
   const p = placeById(props.id);
   return (
@@ -209,7 +224,7 @@ function PlacePanel(props: {
           ))}
         </div>
       )}
-      {props.id === 'den' && props.renderDen(props.onClose)}
+      {props.id === 'den' && props.den}
       {props.freePlay && (props.id === 'sounds' || props.id === 'words') && props.renderHub(props.id, props.onClose)}
       {props.freePlay && props.id === 'stories' && (
         <motion.button className="big-go" onClick={() => { sfx.tap(); props.onStories(); }} whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }}>

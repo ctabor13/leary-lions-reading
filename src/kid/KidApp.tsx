@@ -411,13 +411,8 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
             hud={hud}
             onPlay={play}
             renderHub={(level, close) => <Hub level={level} onBack={close} onPlay={play} embedded />}
-            renderDen={() => (
-              <div className="dock-row" style={{ justifyContent: 'flex-start' }}>
-                <button className="big-go" onClick={() => { sfx.tap(); setBook(true); void say(L.stickerBook()); }}>
-                  <Pic e="📒" size={44} /> My Sticker Book
-                </button>
-              </div>
-            )}
+            stars={stars}
+            onBook={() => { setBook(true); void say(L.stickerBook()); }}
           />
         </Suspense>
         {activity && <div className="activity-layer">{activity}</div>}

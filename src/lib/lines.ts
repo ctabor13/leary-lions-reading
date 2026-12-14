@@ -137,12 +137,15 @@ export const L = {
   found: (a: string, word: string, letter: string): Parts => [`You found ${a} ${word}!`, `${letter} is for ${word}!`],
   animal: (a: string, word: string, letter: string): Parts => [`${cap(a)} ${word}!`, `${letter} is for ${word}!`],
   allFound: (): Parts => ['You found every surprise! You are a super explorer!'],
+  bought: (a: string, name: string): Parts => [`You got ${a} ${name}!`, 'Look in your yard!'],
+  needStars: (): Parts => ['You need more stars. Play a game to earn some!'],
+  yardFull: (): Parts => ['Your yard is full! What a cozy den.'],
   arrive: (place: 'sounds' | 'words' | 'stories' | 'den'): Parts => [
     {
       sounds: 'Welcome to the watering hole! Let\'s play with sounds!',
       words: 'Welcome to the jungle workshop! Let\'s build some words!',
       stories: 'Welcome to the campfire! Let\'s build a story!',
-      den: 'Welcome home to my den!',
+      den: 'Welcome home to my den! What should we get for the yard?',
     }[place],
   ],
   storyWrong: (answer: string): Parts => ['Not quite. The answer is:', answer.replace(/^"|"$/g, '')],
