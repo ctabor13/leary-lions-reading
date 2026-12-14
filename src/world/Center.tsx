@@ -84,15 +84,15 @@ export function Plateau() {
   }, []);
   return (
     <group>
-      <mesh geometry={geo} position-y={(PLAT_H + 0.6) / 2 - 0.6} material={M.stone} castShadow receiveShadow />
-      <mesh position-y={PLAT_H - 0.06} material={M.stoneTop} receiveShadow>
+      <mesh geometry={geo} position-y={(PLAT_H + 0.6) / 2 - 0.66} material={M.stone} castShadow receiveShadow />
+      <mesh position-y={PLAT_H - 0.05} material={M.stoneTop} receiveShadow>
         <cylinderGeometry args={[PLAT_R + 0.05, PLAT_R + 0.15, 0.12, 22]} />
       </mesh>
       {/* a ring of paving stones on top, with a paw print in the middle */}
       {Array.from({ length: 12 }, (_, i) => {
         const a = (i / 12) * Math.PI * 2;
         return (
-          <mesh key={i} position={[Math.cos(a) * 3.4, PLAT_H + 0.01, Math.sin(a) * 3.4]} rotation={[-Math.PI / 2, 0, a]} material={M.stone2}>
+          <mesh key={i} position={[Math.cos(a) * 3.4, PLAT_H + 0.05, Math.sin(a) * 3.4]} rotation={[-Math.PI / 2, 0, a]} material={M.stone2}>
             <circleGeometry args={[0.55, 6]} />
           </mesh>
         );

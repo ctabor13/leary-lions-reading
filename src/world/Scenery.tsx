@@ -102,13 +102,13 @@ export function Clouds() {
   const group = useRef<THREE.Group>(null);
   const clouds = useMemo(() => {
     const r = rand(11);
-    return Array.from({ length: 9 }, () => ({ x: (r() - 0.5) * 140, y: 8 + r() * 16, z: -50 - r() * 50, s: 2.5 + r() * 3 }));
+    return Array.from({ length: 16 }, () => ({ x: (r() - 0.5) * 440, y: 8 + r() * 16, z: -50 - r() * 50, s: 2.5 + r() * 3 }));
   }, []);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, emissive: '#fff8ee', emissiveIntensity: 0.7 }), []);
   useFrame((_, dt) => {
     group.current?.children.forEach((c) => {
       c.position.x += dt * 0.6;
-      if (c.position.x > 70) c.position.x = -70;
+      if (c.position.x > 220) c.position.x = -220; // far out of sight, so no cloud ever pops
     });
   });
   return (

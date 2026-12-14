@@ -283,7 +283,10 @@ export const WorldScene = forwardRef<WorldHandle, Props>(function WorldScene(pro
   const ctrl = useRef<Ctrl>({ queue: [], pending: null, spoke: null, onArrive: props.onArrive, yaw: 0, lastSwipe: 0, spin: 0, zoom: 1, focus: null });
   ctrl.current.onArrive = props.onArrive;
   ctrl.current.focus = props.focus ?? null;
-  const [tier, setTier] = useState<Tier>('high');
+  // The quality is settled in the first seconds (during the fly-in) and remembered on this device, so the
+  // picture never changes mid-play (each change redraws the whole world, which shows as a blink).
+  const [tier, setTier] = useState<Tier>(() => (localStorage.getItem('llr-tier') as Tier | null) ?? 'high');
+  const born = useRef(performance.now());
   const swipe = useRef<{ x: number; id: number } | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -344,7 +347,14 @@ export const WorldScene = forwardRef<WorldHandle, Props>(function WorldScene(pro
       >
         <PerformanceMonitor
           // A slower Chromebook: step down to fewer effects and pixels, then to no shadows.
-          onDecline={() => setTier((t) => (t === 'high' ? 'medium' : 'low'))}
+          onDecline={() => {
+            if (performance.now() - born.current > 15000) return;
+            setTier((t) => {
+              const next = t === 'high' ? 'medium' : 'low';
+              localStorage.setItem('llr-tier', next);
+              return next;
+            });
+          }}
         />
         <QualityContext.Provider value={tier}>
           <Suspense fallback={null}>

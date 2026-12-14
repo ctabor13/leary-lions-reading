@@ -1,4 +1,5 @@
 // The five places on the island. Tap one and Leo walks there over a bridge. Each has a carved wooden sign.
+import { Billboard } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
@@ -10,6 +11,7 @@ import { Fireflies, Smoke } from './Life';
 import { worldSay } from './events';
 import { sfx } from '../lib/sound';
 import { tileParts } from '../lib/lines';
+import { artUrl } from '../ui/common';
 import { Sign } from './Sign';
 import { Lantern } from './Center';
 
@@ -32,20 +34,121 @@ const SIGN_AT: Record<PlaceId, [number, number]> = {
   tent: [0.2, -3.9],
 };
 
+/** The round picture badge that floats over a place: its color, a white rim, its picture, and a pin pointing down. */
+function badgeTexture(color: string, icon: string) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 300;
+  const g = c.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = (img?: HTMLImageElement) => {
+    g.clearRect(0, 0, 256, 300);
+    g.fillStyle = 'rgba(40,20,0,0.25)';
+    g.beginPath();
+    g.arc(128, 134, 122, 0, Math.PI * 2);
+    g.fill();
+    // the pin
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(92, 220);
+    g.lineTo(128, 296);
+    g.lineTo(164, 220);
+    g.fill();
+    g.beginPath();
+    g.arc(128, 126, 122, 0, Math.PI * 2);
+    g.fill();
+    const grad = g.createRadialGradient(110, 90, 10, 128, 126, 108);
+    grad.addColorStop(0, new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35).getStyle());
+    grad.addColorStop(1, color);
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(128, 126, 106, 0, Math.PI * 2);
+    g.fill();
+    if (img) g.drawImage(img, 50, 48, 156, 156);
+    tex.needsUpdate = true;
+  };
+  draw();
+  const img = new Image();
+  img.onload = () => draw(img);
+  img.src = artUrl(icon);
+  return tex;
+}
+
+/** A badge that bobs over a place and draws on top of everything, so kids always see where they can go. */
+function Badge({ color, icon, y }: { color: string; icon: string; y: number }) {
+  const tex = useMemo(() => badgeTexture(color, icon), [color, icon]);
+  const g = useRef<THREE.Group>(null);
+  const seed = useMemo(() => Math.random() * 6, []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + seed;
+    if (g.current) {
+      g.current.position.y = y + Math.sin(t * 2.2) * 0.35;
+      g.current.scale.setScalar(1 + Math.sin(t * 4.4) * 0.04);
+    }
+  });
+  return (
+    <group ref={g}>
+      <Billboard>
+        <mesh renderOrder={20}>
+          <planeGeometry args={[4, 4 * (300 / 256)]} />
+          <meshBasicMaterial map={tex} transparent depthTest={false} depthWrite={false} toneMapped={false} />
+        </mesh>
+      </Billboard>
+    </group>
+  );
+}
+
+/** A glowing ring on the ground around a place, gently pulsing in its color. */
+function GlowRing({ color }: { color: string }) {
+  const ring = useRef<THREE.MeshBasicMaterial>(null);
+  const disc = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(({ clock }) => {
+    const k = (Math.sin(clock.elapsedTime * 2.4) + 1) / 2;
+    if (ring.current) ring.current.opacity = 0.45 + k * 0.4;
+    if (disc.current) disc.current.opacity = 0.1 + k * 0.1;
+  });
+  return (
+    <group position-y={0.22} rotation-x={-Math.PI / 2}>
+      <mesh renderOrder={3}>
+        <ringGeometry args={[4.7, 5.3, 64]} />
+        <meshBasicMaterial ref={ring} color={color} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh renderOrder={3}>
+        <circleGeometry args={[4.7, 64]} />
+        <meshBasicMaterial ref={disc} color={color} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
 /** A place in the world: tap it and Leo walks there. The building turns its door toward the middle of the island;
- * the sign faces the camera. A spinning star floats over it while a mission waits there. */
-function PlaceShell(props: { id: PlaceId; missions: number; onPick: (id: PlaceId) => void; children: ReactNode; starY?: number; signWidth?: number }) {
+ * the sign faces the camera. A badge with its picture floats over it, a ring glows around it, and a spinning star
+ * floats above while a mission waits there. */
+function PlaceShell(props: { id: PlaceId; missions: number; onPick: (id: PlaceId) => void; children: ReactNode; starY?: number; badgeY?: number; signWidth?: number }) {
   const p = placeById(props.id);
   const star = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  const building = useRef<THREE.Group>(null);
+  const pop = useRef(0);
+  const badgeY = props.badgeY ?? (props.starY ?? 5.5) + 1.6;
+  useFrame(({ clock }, dt) => {
     if (star.current) {
-      star.current.position.y = (props.starY ?? 5.5) + Math.sin(clock.elapsedTime * 3) * 0.3;
+      star.current.position.y = badgeY + 2.9 + Math.sin(clock.elapsedTime * 3) * 0.3;
       star.current.rotation.y = clock.elapsedTime * 1.5;
+    }
+    pop.current = Math.max(0, pop.current - dt * 2.2);
+    if (building.current) {
+      // a springy squash when tapped
+      const k = Math.sin(pop.current * Math.PI * 3) * pop.current * 0.12;
+      building.current.scale.set(1 - k * 0.5, 1 + k, 1 - k * 0.5);
     }
   });
   const turn = Math.atan2(-p.at[0], -p.at[1]);
   const [sx, sz] = uv(...SIGN_AT[props.id]);
-  const pick = () => props.onPick(props.id);
+  const pick = () => {
+    pop.current = 1;
+    props.onPick(props.id);
+  };
   return (
     <group
       position={[p.at[0], heightAt(p.at[0], p.at[1]), p.at[1]]}
@@ -55,10 +158,14 @@ function PlaceShell(props: { id: PlaceId; missions: number; onPick: (id: PlaceId
         pick();
       }}
     >
-      <group rotation-y={turn}>{props.children}</group>
-      <group position={[sx, heightAt(p.at[0] + sx, p.at[1] + sz) - heightAt(p.at[0], p.at[1]) - 0.1, sz]} rotation-y={Math.PI / 4}>
-        <Sign text={p.name} icon={p.icon} width={props.signWidth ?? 5.6} lift={1.1} />
+      <group ref={building}>
+        <group rotation-y={turn}>{props.children}</group>
       </group>
+      <GlowRing color={p.color} />
+      <group position={[sx, heightAt(p.at[0] + sx, p.at[1] + sz) - heightAt(p.at[0], p.at[1]) - 0.1, sz]} rotation-y={Math.PI / 4}>
+        <Sign text={p.name} icon={p.icon} width={props.signWidth ?? 5.6} lift={1.1} wood={p.color} color="#ffffff" />
+      </group>
+      <Badge color={p.color} icon={p.icon} y={badgeY} />
       {props.missions > 0 && (
         <group ref={star}>
           <mesh scale={[1, 1, 0.45]}>
@@ -303,7 +410,7 @@ export function WordHut({ missions, onPick }: { missions: number; onPick: (id: P
 
 export function StoryTree({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
   return (
-    <PlaceShell id="stories" missions={missions} onPick={onPick} starY={10.6}>
+    <PlaceShell id="stories" missions={missions} onPick={onPick} badgeY={7.4}>
       <group position={[0, 0, -0.6]}>
         <Baobab x={0} z={0} s={1.35} />
         <group scale={1.35}>

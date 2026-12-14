@@ -42,9 +42,9 @@ export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<Leo
     () => ({
       fur: toon('#ffc552'),
       cream: toon('#fff0cc'),
-      mane: toon('#e3691a'),
-      mane2: toon('#f59a2e'),
-      mane3: toon('#ffb347'),
+      mane: toon('#c4521c'),
+      mane2: toon('#de6e24'),
+      mane3: toon('#f08a30'),
       dark: new THREE.MeshBasicMaterial({ color: '#24140a' }),
       white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
       iris: new THREE.MeshBasicMaterial({ color: '#6b3a12' }),
@@ -88,7 +88,7 @@ export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<Leo
       body.current.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
     }
     if (head.current) {
-      head.current.rotation.x = Math.sin(t * 1.6) * 0.05 - 0.06 * w - cheer * 0.25 + sit * (0.3 + Math.sin(t * 0.7) * 0.05);
+      head.current.rotation.x = Math.sin(t * 1.6) * 0.05 - 0.06 * w - cheer * 0.25 + sit * (0.14 + Math.sin(t * 0.7) * 0.04);
       head.current.rotation.z = Math.sin(t * 1.1) * 0.07;
     }
     if (maneRing.current) maneRing.current.rotation.z = Math.sin(t * 2.4) * 0.04 + cheer * 0.4;
@@ -109,8 +109,8 @@ export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<Leo
     if (s.cheer > 0) s.cheer = Math.max(0, s.cheer - dt);
   });
 
-  const outer = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2);
-  const inner = Array.from({ length: 12 }, (_, i) => (i / 12) * Math.PI * 2 + 0.2);
+  const outer = Array.from({ length: 18 }, (_, i) => (i / 18) * Math.PI * 2);
+  const inner = Array.from({ length: 18 }, (_, i) => (i / 18) * Math.PI * 2 + Math.PI / 18);
 
   return (
     <group ref={ref}>
@@ -183,37 +183,33 @@ export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<Leo
         </group>
         {/* head */}
         <group ref={head} position={[0, 1.7, 0.42]}>
+          {/* the mane: a big round ruff of pointed locks framing the face, darker than his fur */}
           <group ref={maneRing}>
-            <mesh position={[0, 0, -0.22]} material={m.mane}>
-              <sphereGeometry args={[0.72, 24, 18]} />
-              <Ink t={0.035} />
+            <mesh position={[0, -0.04, -0.3]} scale={[1, 1, 0.55]} material={m.mane}>
+              <sphereGeometry args={[0.86, 28, 20]} />
+              <Ink t={0.03} />
             </mesh>
             {outer.map((a, i) => (
-              <mesh key={'o' + i} position={[Math.cos(a) * 0.7, Math.sin(a) * 0.7, -0.14]} material={i % 2 ? m.mane : m.mane2} castShadow>
-                <icosahedronGeometry args={[0.28, 1]} />
+              <mesh key={'o' + i} position={[Math.cos(a) * 0.86, Math.sin(a) * 0.86 - 0.04, -0.28]} rotation-z={a - Math.PI / 2} scale={[0.95, 1.45, 0.7]} material={i % 2 ? m.mane : m.mane2} castShadow>
+                <sphereGeometry args={[0.24, 14, 10]} />
+                <Ink t={0.02} />
               </mesh>
             ))}
             {inner.map((a, i) => (
-              <mesh key={'i' + i} position={[Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.02]} material={i % 2 ? m.mane2 : m.mane3}>
-                <icosahedronGeometry args={[0.2, 1]} />
-              </mesh>
-            ))}
-            {/* a tuft on top */}
-            {[-0.15, 0, 0.15].map((x, i) => (
-              <mesh key={'t' + i} position={[x, 0.86 + (i === 1 ? 0.08 : 0), 0.05]} rotation-z={-x * 2} material={m.mane2}>
-                <coneGeometry args={[0.1, 0.3, 6]} />
+              <mesh key={'i' + i} position={[Math.cos(a) * 0.7, Math.sin(a) * 0.7 - 0.04, -0.12]} rotation-z={a - Math.PI / 2} scale={[0.95, 1.4, 0.7]} material={i % 2 ? m.mane2 : m.mane3}>
+                <sphereGeometry args={[0.2, 12, 9]} />
               </mesh>
             ))}
           </group>
-          <mesh material={m.fur} castShadow>
-            <sphereGeometry args={[0.55, 28, 20]} />
+          <mesh position-z={0.04} scale={[1, 0.95, 0.92]} material={m.fur} castShadow>
+            <sphereGeometry args={[0.58, 28, 20]} />
             <Ink t={0.03} />
           </mesh>
           {/* ears */}
           {[-1, 1].map((sx) => (
-            <group key={sx} position={[sx * 0.42, 0.42, -0.02]}>
-              <mesh material={m.fur}>
-                <sphereGeometry args={[0.17, 14, 10]} />
+            <group key={sx} position={[sx * 0.44, 0.5, 0.02]}>
+              <mesh scale={[1, 1, 0.7]} material={m.fur}>
+                <sphereGeometry args={[0.19, 14, 10]} />
                 <Ink t={0.02} />
               </mesh>
               <mesh position={[0, 0, 0.08]} material={m.pink}>
@@ -257,7 +253,7 @@ export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<Leo
             ))}
           </group>
           {[-1, 1].map((sx) => (
-            <mesh key={sx} position={[sx * 0.2, 0.33, 0.44]} rotation-z={Math.PI / 2 + sx * 0.25} material={m.nose}>
+            <mesh key={sx} position={[sx * 0.2, 0.33, 0.44]} rotation-z={Math.PI / 2 - sx * 0.22} material={m.nose}>
               <capsuleGeometry args={[0.022, 0.1, 3, 6]} />
             </mesh>
           ))}
