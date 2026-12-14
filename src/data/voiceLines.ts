@@ -33,6 +33,7 @@ export function collectLines() {
   for (const p of ['sounds', 'words', 'stories', 'den'] as const) add(L.arrive(p));
   for (const s of SURPRISES) add(L.found(s.a, s.word, s.letter));
   for (const it of DEN_ITEMS) add(L.bought(it.a, it.name));
+  add(L.worldBits());
   for (const v of Object.values(ANIMAL_WORDS)) add(L.animal(v.a, v.word, v.letter));
   add(L.buildAlmost(null));
   add(L.buildClose(null));

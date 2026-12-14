@@ -1,4 +1,5 @@
-import { AdaptiveDpr, Html, PerformanceMonitor } from '@react-three/drei';
+import { Html, PerformanceMonitor } from '@react-three/drei';
+import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, SMAA, Vignette } from '@react-three/postprocessing';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { forwardRef, Suspense, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
@@ -8,7 +9,10 @@ import { Leo3D, type LeoState } from './Leo3D';
 import { Surprises } from './Surprises';
 import type { Surprise } from './surpriseData';
 import { Campfire, Den, WateringHole, Workshop } from './Places';
-import { Clouds, Grass, Ground, Mountains, Rocks, Sky, Sprite, Trees } from './Scenery';
+import { Clouds, Ground, Mountains, Rocks, Sky, Sprite } from './Scenery';
+import { Bushes, Flowers, Grass, Trees } from './Plants';
+import { Birds, Butterflies, Dust } from './Life';
+import { byTier, QualityContext, type Tier } from './quality';
 
 export interface WorldHandle {
   /** Walk Leo to a place; onArrive fires when he gets there. */
@@ -32,6 +36,8 @@ interface Props {
   /** Surprises already found, and what to do when one is. */
   found?: Set<string>;
   onFind?: (s: Surprise) => void;
+  /** A place to frame up close (while its panel is open). */
+  focus?: PlaceId | null;
 }
 
 interface Ctrl {
@@ -40,6 +46,11 @@ interface Ctrl {
   queue: [number, number][];
   pending: PlaceId | null;
   onArrive: (id: PlaceId) => void;
+  /** How far the camera has been swiped around Leo (radians). */
+  yaw: number;
+  /** When the last swipe ended (ms), so the camera can drift back to its usual view. */
+  lastSwipe: number;
+  focus: PlaceId | null;
 }
 
 /** Send Leo somewhere, routing around the den, pond and workshop. */
@@ -58,7 +69,8 @@ function LeoController({ ctrl, bubble, leoPos }: { ctrl: React.MutableRefObject<
   const state = useRef<LeoState>({ walk: 0, cheer: 0 });
   const heading = useRef(0);
   const idle = useRef(0);
-  const camLook = useRef(new THREE.Vector3());
+  const camLook = useRef(new THREE.Vector3(0, 0, 2));
+  const intro = useRef(0);
   const { camera } = useThree();
   const marker = useRef<THREE.Mesh>(null);
 
@@ -106,10 +118,27 @@ function LeoController({ ctrl, bubble, leoPos }: { ctrl: React.MutableRefObject<
       group.current.position.copy(pos);
       group.current.rotation.y = heading.current;
     }
-    // The camera follows from behind and above, gently.
-    const want = new THREE.Vector3(pos.x * 0.85, pos.y + 15, pos.z + 15.5);
-    camera.position.lerp(want, 1 - Math.exp(-dt * 2.4));
-    camLook.current.lerp(new THREE.Vector3(pos.x * 0.9, pos.y + 0.8, pos.z - 3.5), 1 - Math.exp(-dt * 3.5));
+    // The camera: a sweeping fly-in at the start, then it follows Leo from behind and above. A swipe spins it
+    // around Leo; after a few quiet seconds it drifts back to the usual view, so nobody gets lost.
+    intro.current = Math.min(1, intro.current + dt / 4);
+    const ease = 1 - Math.pow(1 - intro.current, 3);
+    if (performance.now() - c.lastSwipe > 5000) c.yaw *= Math.exp(-dt * 0.9);
+    const yaw = c.yaw - (1 - ease) * 1.1;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    let center = pos;
+    let dist = 1;
+    if (c.focus) {
+      const fp = placeById(c.focus);
+      center = new THREE.Vector3(fp.at[0], heightAt(fp.at[0], fp.at[1]), fp.at[1] + 3);
+      dist = 0.68;
+    }
+    const back = 15.5 * dist * (1 + (1 - ease) * 0.7);
+    const up = 15 * dist * (1 + (1 - ease) * 0.6);
+    const want = new THREE.Vector3(center.x + sin * back, center.y + up, center.z + cos * back);
+    const rate = intro.current < 1 ? 3.5 : 2.4;
+    camera.position.lerp(want, 1 - Math.exp(-dt * rate));
+    camLook.current.lerp(new THREE.Vector3(center.x - sin * 3.5, center.y + 0.8, center.z - cos * 3.5), 1 - Math.exp(-dt * 3.5));
     camera.lookAt(camLook.current);
     if (marker.current) {
       const m = marker.current;
@@ -208,7 +237,8 @@ function Animal({ e, seed, onTap }: { e: string; seed: number; onTap?: (e: strin
   );
 }
 
-function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; shadows: boolean; leoPos: React.MutableRefObject<THREE.Vector3> }) {
+function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; tier: Tier; leoPos: React.MutableRefObject<THREE.Vector3> }) {
+  const shadows = props.tier !== 'low';
   const pick = (id: PlaceId) => {
     const p = placeById(id);
     sendTo(props.ctrl.current, props.leoPos.current, p.door[0], p.door[1], id);
@@ -218,13 +248,13 @@ function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; shadows: boo
     <>
       <Sky />
       <fog attach="fog" args={['#ffe6bd', 50, 115]} />
-      <hemisphereLight args={['#cfe9ff', '#d9a858', 1.25]} />
+      <hemisphereLight args={['#cfe6ff', '#e0a85a', 1.1]} />
       <directionalLight
-        position={[22, 30, -18]}
-        intensity={2.3}
-        color="#fff1d6"
-        castShadow={props.shadows}
-        shadow-mapSize={[1536, 1536]}
+        position={[28, 24, -16]}
+        intensity={2.7}
+        color="#ffdfae"
+        castShadow={shadows}
+        shadow-mapSize={[byTier(props.tier, 2048, 1024, 512), byTier(props.tier, 2048, 1024, 512)]}
         shadow-camera-left={-40}
         shadow-camera-right={40}
         shadow-camera-top={40}
@@ -242,8 +272,13 @@ function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; shadows: boo
       <Mountains />
       <Clouds />
       <Trees />
+      <Bushes />
+      <Flowers />
       <Rocks />
-      <Grass count={props.shadows ? 1100 : 600} />
+      <Grass />
+      <Birds />
+      <Butterflies />
+      <Dust />
       <WateringHole missions={props.missions.sounds ?? 0} onPick={pick} />
       <Workshop missions={props.missions.words ?? 0} onPick={pick} />
       <Campfire missions={props.missions.stories ?? 0} onPick={pick} />
@@ -261,10 +296,11 @@ function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; shadows: boo
 /** The 3D savanna kids explore. */
 export const WorldScene = forwardRef<WorldHandle, Props>(function WorldScene(props, ref) {
   const leoPos = useRef(new THREE.Vector3(START[0], 0, START[1]));
-  const ctrl = useRef<Ctrl>({ target: null, queue: [], pending: null, onArrive: props.onArrive });
+  const ctrl = useRef<Ctrl>({ target: null, queue: [], pending: null, onArrive: props.onArrive, yaw: 0, lastSwipe: 0, focus: null });
   ctrl.current.onArrive = props.onArrive;
-  const [shadows, setShadows] = useState(true);
-  const [dpr, setDpr] = useState(1.5);
+  ctrl.current.focus = props.focus ?? null;
+  const [tier, setTier] = useState<Tier>('high');
+  const swipe = useRef<{ x: number; id: number } | null>(null);
 
   useImperativeHandle(ref, () => ({
     walkTo(id) {
@@ -277,26 +313,53 @@ export const WorldScene = forwardRef<WorldHandle, Props>(function WorldScene(pro
   }));
 
   return (
-    <Canvas
+    <div
       className="world3d"
-      shadows={shadows}
-      dpr={dpr}
-      frameloop={props.paused ? 'never' : 'always'}
-      camera={{ fov: 48, near: 0.5, far: 400, position: [START[0], 16, START[1] + 16] }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      // One finger (or the mouse) dragged sideways spins the camera around Leo. A tap still walks him.
+      onPointerDown={(e) => {
+        swipe.current = { x: e.clientX, id: e.pointerId };
+      }}
+      onPointerMove={(e) => {
+        const s = swipe.current;
+        if (!s || s.id !== e.pointerId) return;
+        ctrl.current.yaw -= (e.clientX - s.x) * 0.0075;
+        ctrl.current.lastSwipe = performance.now();
+        s.x = e.clientX;
+      }}
+      onPointerUp={() => {
+        swipe.current = null;
+      }}
+      onPointerCancel={() => {
+        swipe.current = null;
+      }}
     >
-      <PerformanceMonitor
-        onDecline={() => {
-          // A slower Chromebook: draw fewer pixels and drop shadows.
-          setDpr((d) => Math.max(0.75, d - 0.35));
-          setShadows(false);
-        }}
-      />
-      <AdaptiveDpr pixelated={false} />
-      <Suspense fallback={null}>
-        <Scene {...props} ctrl={ctrl} shadows={shadows} leoPos={leoPos} />
-      </Suspense>
-    </Canvas>
+      <Canvas
+        shadows={tier !== 'low'}
+        dpr={byTier(tier, Math.min(1.6, devicePixelRatio), 1.1, 0.8)}
+        frameloop={props.paused ? 'never' : 'always'}
+        camera={{ fov: 48, near: 0.5, far: 400, position: [START[0] - 22, 26, START[1] + 22] }}
+        gl={{ antialias: tier !== 'high', powerPreference: 'high-performance', stencil: false }}
+      >
+        <PerformanceMonitor
+          // A slower Chromebook: step down to fewer effects and pixels, then to no shadows.
+          onDecline={() => setTier((t) => (t === 'high' ? 'medium' : 'low'))}
+        />
+        <QualityContext.Provider value={tier}>
+          <Suspense fallback={null}>
+            <Scene {...props} ctrl={ctrl} tier={tier} leoPos={leoPos} />
+          </Suspense>
+        </QualityContext.Provider>
+        {tier === 'high' && (
+          <EffectComposer multisampling={0} enableNormalPass={false}>
+            <Bloom mipmapBlur intensity={0.6} luminanceThreshold={0.82} luminanceSmoothing={0.25} />
+            <HueSaturation saturation={0.14} />
+            <BrightnessContrast contrast={0.07} />
+            <Vignette offset={0.3} darkness={0.42} />
+            <SMAA />
+          </EffectComposer>
+        )}
+      </Canvas>
+    </div>
   );
 });
 

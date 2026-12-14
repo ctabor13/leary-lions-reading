@@ -5,6 +5,11 @@ import * as THREE from 'three';
 import { Pic } from '../ui/common';
 import { heightAt, placeById, type PlaceId } from './ground';
 import { Sprite } from './Scenery';
+import { Water, Waterfall, LilyPads } from './Water';
+import { Fireflies, Smoke } from './Life';
+import { worldSay } from './events';
+import { sfx } from '../lib/sound';
+import { tileParts } from '../lib/lines';
 
 const flat = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
   new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
@@ -30,7 +35,8 @@ function PlaceShell(props: { id: PlaceId; label: string; missions: number; onPic
   return (
     <group
       position={[p.at[0], heightAt(p.at[0], p.at[1]), p.at[1]]}
-      onPointerDown={(e) => {
+      onClick={(e) => {
+        if (e.delta > 10) return; // a swipe to look around, not a tap
         e.stopPropagation();
         props.onPick(props.id);
       }}
@@ -51,6 +57,74 @@ function PlaceShell(props: { id: PlaceId; label: string; missions: number; onPic
           </mesh>
         </group>
       )}
+    </group>
+  );
+}
+
+/** A sprite that hops and says its letter when tapped. */
+function Critter({ e, size, position, word, letter }: { e: string; size: number; position: [number, number, number]; word: string; letter: string }) {
+  const g = useRef<THREE.Group>(null);
+  const hop = useRef(0);
+  useFrame((_, dt) => {
+    if (hop.current > 0) hop.current = Math.max(0, hop.current - dt * 1.8);
+    if (g.current) g.current.position.y = Math.sin(hop.current * Math.PI) * 1.1;
+  });
+  return (
+    <group ref={g}>
+      <Sprite
+        e={e}
+        size={size}
+        position={position}
+        onTap={() => {
+          hop.current = 1;
+          sfx.boing();
+          worldSay(`${letter} is for ${word}!`, [`${letter} is for ${word}!`]);
+        }}
+      />
+    </group>
+  );
+}
+
+/** The hippo: tap it and it ducks under, then bursts up with a splash. */
+function Hippo() {
+  const g = useRef<THREE.Group>(null);
+  const rings = useRef<THREE.Group>(null);
+  const dive = useRef(0);
+  useFrame(({ clock }, dt) => {
+    if (dive.current > 0) dive.current = Math.max(0, dive.current - dt * 0.9);
+    const d = dive.current;
+    // down for the first half, then a jump up out of the water
+    const y = d > 0.5 ? -1.4 * Math.sin(((1 - d) / 0.5) * (Math.PI / 2)) : d > 0 ? Math.sin((d / 0.5) * Math.PI) * 1.2 : Math.sin(clock.elapsedTime * 1.2) * 0.06;
+    if (g.current) g.current.position.y = y;
+    rings.current?.children.forEach((r, i) => {
+      const t = d > 0 && d < 0.5 ? (0.5 - d) * 2 + i * 0.15 : 1;
+      r.scale.setScalar(0.3 + Math.min(1, t) * 2.4);
+      ((r as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.8 * (1 - t));
+    });
+  });
+  return (
+    <group position={[1.8, 0, 0.6]}>
+      <group ref={g}>
+        <Sprite
+          e="🦛"
+          size={1.9}
+          position={[0, 0.6, 0]}
+          onTap={() => {
+            if (dive.current > 0) return;
+            dive.current = 1;
+            setTimeout(() => sfx.splash(), 600);
+            worldSay('Splash! H is for hippo!', ['Splash!', 'H is for hippo!']);
+          }}
+        />
+      </group>
+      <group ref={rings}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} rotation-x={-Math.PI / 2} position-y={0.1}>
+            <ringGeometry args={[0.4, 0.6, 24]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
@@ -87,10 +161,19 @@ export function WateringHole({ missions, onPick }: { missions: number; onPick: (
   );
   return (
     <PlaceShell id="sounds" label="Watering Hole" missions={missions} onPick={onPick} labelY={4.2}>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.05} scale={[1.25, 1, 1]} receiveShadow>
-        <circleGeometry args={[4.4, 40]} />
-        <meshStandardMaterial color="#3fb7d8" roughness={0.2} metalness={0.1} emissive="#1b6f99" emissiveIntensity={0.25} />
+      <Water radius={4.4} scaleX={1.25} />
+      <LilyPads pads={[[-1.4, 1.2, 1], [2.6, -1.6, 0.8], [-3.2, -0.8, 0.9], [0.8, 2.4, 0.7]]} />
+      {/* rocks with a little waterfall at the back of the pond */}
+      <mesh position={[-1.4, 1.1, -5.3]} scale={[1.8, 1.6, 1.1]} material={stone} castShadow>
+        <dodecahedronGeometry args={[1, 0]} />
       </mesh>
+      <mesh position={[-3, 0.7, -5]} scale={[1.2, 1.1, 1]} material={stone2} castShadow>
+        <dodecahedronGeometry args={[1, 0]} />
+      </mesh>
+      <mesh position={[0.3, 0.6, -5.1]} scale={[1, 0.9, 0.9]} material={stone2} castShadow>
+        <dodecahedronGeometry args={[1, 0]} />
+      </mesh>
+      <Waterfall position={[-1.4, 0, -4.25]} />
       <mesh rotation-x={-Math.PI / 2} position-y={0.03} scale={[1.25, 1, 1]}>
         <circleGeometry args={[4.9, 40]} />
         <meshStandardMaterial color="#e8cf8c" />
@@ -110,8 +193,8 @@ export function WateringHole({ missions, onPick }: { missions: number; onPick: (
           ))}
         </group>
       ))}
-      <Sprite e="🦩" size={1.8} position={[-2.2, 1, -1.2]} />
-      <Sprite e="🦛" size={1.9} position={[1.8, 0.6, 0.6]} />
+      <Critter e="🦩" size={1.8} position={[-2.2, 1, -1.2]} word="flamingo" letter="F" />
+      <Hippo />
       <Sprite e="🎵" size={1} position={[0.4, 2.4, -0.4]} />
     </PlaceShell>
   );
@@ -142,8 +225,32 @@ function letterTexture(l: string, color: string) {
 
 function LetterCrate({ l, color, position, r = 0, s = 1 }: { l: string; color: string; position: [number, number, number]; r?: number; s?: number }) {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ map: letterTexture(l, color), roughness: 0.8 }), [l, color]);
+  const m = useRef<THREE.Mesh>(null);
+  const hop = useRef(0);
+  useFrame((_, dt) => {
+    if (hop.current > 0) hop.current = Math.max(0, hop.current - dt * 1.6);
+    if (m.current) {
+      m.current.position.y = position[1] + Math.sin(hop.current * Math.PI) * 1.3;
+      m.current.rotation.y = r + (1 - hop.current) * 0 + hop.current * Math.PI * 2;
+    }
+  });
   return (
-    <mesh position={position} rotation-y={r} scale={s} material={mat} castShadow receiveShadow>
+    <mesh
+      ref={m}
+      position={position}
+      rotation-y={r}
+      scale={s}
+      material={mat}
+      castShadow
+      receiveShadow
+      onClick={(e) => {
+        if (e.delta > 10) return;
+        e.stopPropagation();
+        hop.current = 1;
+        sfx.boing();
+        worldSay(l.length > 1 ? `${l}!` : `${l.toUpperCase()} ${l}!`, tileParts(l));
+      }}
+    >
       <boxGeometry args={[0.9, 0.9, 0.9]} />
     </mesh>
   );
@@ -183,6 +290,19 @@ export function Workshop({ missions, onPick }: { missions: number; onPick: (id: 
           <boxGeometry args={[0.8, 0.7, 0.08]} />
           <meshStandardMaterial color="#ffe9a8" emissive="#ffcf5a" emissiveIntensity={0.6} />
         </mesh>
+        <mesh position={[-1.2, 3.6, -0.5]} material={stone2} castShadow>
+          <boxGeometry args={[0.6, 1.6, 0.6]} />
+        </mesh>
+        <Smoke position={[-1.2, 4.5, -0.5]} />
+        {[-0.85, 0.85].map((x) => (
+          <group key={x} position={[x, 2.35, 1.75]}>
+            <mesh>
+              <boxGeometry args={[0.22, 0.3, 0.22]} />
+              <meshStandardMaterial color="#ffcf5a" emissive="#ffb020" emissiveIntensity={1.6} />
+            </mesh>
+            <pointLight color="#ffc060" intensity={2.5} distance={4} />
+          </group>
+        ))}
       </group>
       <LetterCrate l="a" color="#ff6a4a" position={[2.6, 0.45, 2.2]} r={0.3} />
       <LetterCrate l="b" color="#3a86ff" position={[3.4, 0.45, 1.3]} r={-0.4} />
@@ -199,23 +319,35 @@ function Fire() {
   const flames = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)];
   const light = useRef<THREE.PointLight>(null);
   const sparks = useRef<THREE.Group>(null);
+  const roar = useRef(0);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
+    roar.current = Math.max(0, roar.current - 1 / 90);
+    const big = 1 + roar.current * 1.3;
     flames.forEach((f, i) => {
       if (!f.current) return;
-      const k = 1 + Math.sin(t * (9 + i * 3) + i) * 0.12 + Math.sin(t * 17 + i * 2) * 0.06;
+      const k = (1 + Math.sin(t * (9 + i * 3) + i) * 0.12 + Math.sin(t * 17 + i * 2) * 0.06) * big;
       f.current.scale.set(k, k * (1.1 + Math.sin(t * 7 + i) * 0.15), k);
       f.current.rotation.y = t * (1 + i * 0.5);
     });
-    if (light.current) light.current.intensity = 14 + Math.sin(t * 13) * 2.5 + Math.sin(t * 7.3) * 2;
+    if (light.current) light.current.intensity = (14 + Math.sin(t * 13) * 2.5 + Math.sin(t * 7.3) * 2) * (1 + roar.current * 1.5);
     sparks.current?.children.forEach((s, i) => {
-      const p = (t * 0.6 + i * 0.17) % 1;
-      s.position.set(Math.sin(i * 7 + t) * 0.3 * p, 0.6 + p * 2.6, Math.cos(i * 5 + t) * 0.3 * p);
+      const p = (t * (0.6 + roar.current * 1.4) + i * 0.17) % 1;
+      const spread = 0.3 + roar.current * 1.6;
+      s.position.set(Math.sin(i * 7 + t) * spread * p, 0.6 + p * (2.6 + roar.current * 3), Math.cos(i * 5 + t) * spread * p);
       s.scale.setScalar(1 - p);
     });
   });
   return (
-    <group>
+    <group
+      onClick={(e) => {
+        if (e.delta > 10) return;
+        e.stopPropagation();
+        roar.current = 1;
+        sfx.whoosh2();
+        worldSay('Whoosh! What a big fire!', ['Whoosh! What a big fire!']);
+      }}
+    >
       {[0, 1, 2, 3].map((i) => (
         <mesh key={i} position={[0, 0.15, 0]} rotation={[0, (i * Math.PI) / 4, Math.PI / 2]} material={woodDark} castShadow>
           <cylinderGeometry args={[0.14, 0.14, 1.5, 6]} />
@@ -235,7 +367,7 @@ function Fire() {
       </mesh>
       <pointLight ref={light} position={[0, 1.3, 0]} color="#ffae50" intensity={14} distance={9} decay={1.6} />
       <group ref={sparks}>
-        {Array.from({ length: 7 }, (_, i) => (
+        {Array.from({ length: 14 }, (_, i) => (
           <mesh key={i}>
             <sphereGeometry args={[0.05, 6, 4]} />
             <meshBasicMaterial color="#ffd27a" />
@@ -262,6 +394,8 @@ export function Campfire({ missions, onPick }: { missions: number; onPick: (id: 
         );
       })}
       <Fire />
+      <Smoke position={[0, 1.8, 0]} color="#d8d0c8" size={0.35} rate={0.28} />
+      <Fireflies position={[0, 1.6, 0]} />
       {[0, 1, 2, 3].map((i) => {
         const a = (i / 4) * Math.PI * 2 + 0.4;
         return (
@@ -310,6 +444,17 @@ export function Den({ onPick, children }: { onPick: (id: PlaceId) => void; child
         <meshStandardMaterial color="#e0565b" />
       </mesh>
       <pointLight position={[0, 1.2, 2.4]} color="#ffcf7a" intensity={4} distance={5} />
+      {[-1.9, 1.9].map((x) => (
+        <group key={x} position={[x, 0, 2.2]}>
+          <mesh position-y={0.8} material={woodDark}>
+            <cylinderGeometry args={[0.06, 0.08, 1.6, 6]} />
+          </mesh>
+          <mesh position-y={1.7}>
+            <icosahedronGeometry args={[0.2, 0]} />
+            <meshStandardMaterial color="#ffd27a" emissive="#ffb020" emissiveIntensity={1.8} flatShading />
+          </mesh>
+        </group>
+      ))}
       {children}
     </PlaceShell>
   );

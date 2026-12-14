@@ -11,6 +11,7 @@ import { ANIMAL_WORDS, SURPRISES, type Surprise } from './surpriseData';
 import { loadDen, saveDen, type DenItem, type DenState } from './den';
 import { DenShop } from './DenShop';
 import { DenYard } from './DenYard';
+import type { WorldSay } from './events';
 import { WorldScene, type WorldHandle } from './WorldScene';
 
 const LEVEL_PLACE: Record<Level, PlaceId> = { sounds: 'sounds', words: 'words', stories: 'stories' };
@@ -91,6 +92,17 @@ export default function WorldHome(props: {
     if (!props.paused) setPanel(null);
   }, [props.paused]);
 
+  // Little things in the world (the hippo, the fire, letter crates) ask Leo to say something.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<WorldSay>).detail;
+      setBubble(d.bubble);
+      void say(d.line);
+    };
+    addEventListener('llr-world-say', on);
+    return () => removeEventListener('llr-world-say', on);
+  }, []);
+
   const arrive = (id: PlaceId) => {
     const p = placeById(id);
     const mission = goingFor.current;
@@ -122,7 +134,7 @@ export default function WorldHome(props: {
 
   return (
     <div className="world3d-wrap">
-      <WorldScene ref={world} missions={counts} onArrive={arrive} bubble={bubble} paused={props.paused} found={found} onFind={onFind} onAnimal={onAnimal}>
+      <WorldScene ref={world} missions={counts} onArrive={arrive} bubble={bubble} paused={props.paused} found={found} onFind={onFind} onAnimal={onAnimal} focus={panel}>
         <DenYard items={den.items} freshFrom={freshFrom.current} />
       </WorldScene>
       <div className="hud">

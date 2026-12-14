@@ -123,8 +123,8 @@ function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz:
 
 /** A low-poly ground mesh with colors: golden grass, darker patches, sandy paths. */
 export function makeGround() {
-  const size = 120;
-  const seg = 96;
+  const size = 200;
+  const seg = 120;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;

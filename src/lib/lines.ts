@@ -140,6 +140,7 @@ export const L = {
   bought: (a: string, name: string): Parts => [`You got ${a} ${name}!`, 'Look in your yard!'],
   needStars: (): Parts => ['You need more stars. Play a game to earn some!'],
   yardFull: (): Parts => ['Your yard is full! What a cozy den.'],
+  worldBits: (): Parts => ['Splash!', 'H is for hippo!', 'F is for flamingo!', 'Whoosh! What a big fire!'],
   arrive: (place: 'sounds' | 'words' | 'stories' | 'den'): Parts => [
     {
       sounds: 'Welcome to the watering hole! Let\'s play with sounds!',

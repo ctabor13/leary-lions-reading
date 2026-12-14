@@ -149,6 +149,21 @@ export const sfx = {
   sparkle() {
     [A5, C6, E6, A5 * 2].forEach((f, i) => bell(f, i * 0.06, 0.35, 0.1));
   },
+  /** Birds chirping. */
+  chirp() {
+    [0, 0.12, 0.3, 0.42].forEach((t, i) => tone({ freq: 2600 + (i % 2) * 500, slideTo: 3600 + (i % 2) * 400, start: t, dur: 0.08, gain: 0.08, type: 'sine' }));
+  },
+  /** A splash in the pond. */
+  splash() {
+    noise(0, 0.35, 0.35, 900, 0.6);
+    noise(0.05, 0.25, 0.2, 2400, 1.2);
+    tone({ freq: 600, slideTo: 180, dur: 0.25, gain: 0.12, type: 'sine' });
+  },
+  /** The campfire roaring up. */
+  whoosh2() {
+    noise(0, 0.6, 0.3, 500, 0.5);
+    noise(0.1, 0.5, 0.15, 1500, 0.8);
+  },
   /** A cartoon "boing" for tapping Leo. */
   boing() {
     tone({ freq: 220, slideTo: 660, dur: 0.18, gain: 0.2, type: 'sine' });

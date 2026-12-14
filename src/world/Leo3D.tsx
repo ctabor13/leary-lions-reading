@@ -1,12 +1,14 @@
+import { Outlines } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { forwardRef, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useTier } from './quality';
 
 let gradient: THREE.DataTexture | null = null;
 /** Three-step shading, for a cartoon look. */
 export function toonGradient() {
   if (!gradient) {
-    const data = new Uint8Array([90, 90, 90, 255, 180, 180, 180, 255, 255, 255, 255, 255]);
+    const data = new Uint8Array([110, 110, 110, 255, 190, 190, 190, 255, 255, 255, 255, 255]);
     gradient = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
     gradient.minFilter = THREE.NearestFilter;
     gradient.magFilter = THREE.NearestFilter;
@@ -16,146 +18,208 @@ export function toonGradient() {
 }
 
 const toon = (color: string) => new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
+const INK = '#5a2a0c';
 
 export interface LeoState {
   /** 0 standing, 1 full walk. */
   walk: number;
-  /** Counts up while cheering. */
+  /** Counts down while cheering. */
   cheer: number;
 }
 
-/** Leo in 3D: a round, friendly lion cub. The parent moves the group; `state` drives the animation. */
+/** A thin dark outline (on the higher detail settings), for a cartoon look. */
+function Ink({ t = 0.035 }: { t?: number }) {
+  const tier = useTier();
+  if (tier === 'low') return null;
+  return <Outlines thickness={t} color={INK} />;
+}
+
+/** Leo in 3D: a round, fluffy lion cub. The parent moves the group; `state` drives the animation. */
 export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<LeoState> }>(function Leo3D({ state }, ref) {
-  const mats = useMemo(
+  const m = useMemo(
     () => ({
-      fur: toon('#ffc95c'),
-      furLight: toon('#ffe3a3'),
-      mane: toon('#e8781c'),
-      mane2: toon('#f39a2e'),
-      dark: new THREE.MeshBasicMaterial({ color: '#2b1a0e' }),
+      fur: toon('#ffc552'),
+      cream: toon('#fff0cc'),
+      mane: toon('#e3691a'),
+      mane2: toon('#f59a2e'),
+      mane3: toon('#ffb347'),
+      dark: new THREE.MeshBasicMaterial({ color: '#24140a' }),
       white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
-      nose: toon('#6e3414'),
-      pink: toon('#f7a6a0'),
-      cheek: new THREE.MeshBasicMaterial({ color: '#ff8f7a', transparent: true, opacity: 0.45 }),
+      iris: new THREE.MeshBasicMaterial({ color: '#6b3a12' }),
+      nose: toon('#5a2a12'),
+      pink: toon('#f7a3a0'),
+      cheek: new THREE.MeshBasicMaterial({ color: '#ff8f7a', transparent: true, opacity: 0.5 }),
     }),
     [],
   );
   const body = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
-  const legs = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)];
+  const legs = [useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
   const tail = useRef<THREE.Group>(null);
-  const blink = useRef<THREE.Group>(null);
+  const tailTip = useRef<THREE.Group>(null);
+  const lids = useRef<THREE.Group>(null);
+  const maneRing = useRef<THREE.Group>(null);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     const s = state.current;
     const w = s.walk;
-    const step = t * 11;
+    const step = t * 10;
     legs.forEach((l, i) => {
-      if (l.current) l.current.rotation.x = Math.sin(step + (i % 2 === (i < 2 ? 0 : 1) ? 0 : Math.PI)) * 0.7 * w;
+      if (l.current) l.current.rotation.x = Math.sin(step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.75 * w;
     });
+    const cheer = s.cheer > 0 ? Math.abs(Math.sin(s.cheer * 9)) : 0;
     if (body.current) {
-      const cheer = s.cheer > 0 ? Math.abs(Math.sin(s.cheer * 9)) * 0.9 : 0;
-      body.current.position.y = Math.abs(Math.sin(step)) * 0.12 * w + Math.sin(t * 2.2) * 0.03 * (1 - w) + cheer;
+      body.current.position.y = Math.abs(Math.sin(step)) * 0.13 * w + Math.sin(t * 2.2) * 0.035 * (1 - w) + cheer * 0.9;
       body.current.rotation.z = Math.sin(step) * 0.05 * w;
+      // squash and stretch when bouncing
+      const sq = 1 + Math.sin(t * 2.2) * 0.02 * (1 - w) + cheer * 0.06;
+      body.current.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
     }
     if (head.current) {
-      head.current.rotation.x = Math.sin(t * 1.6) * 0.05 - 0.05 * w;
-      head.current.rotation.z = Math.sin(t * 1.1) * 0.06;
+      head.current.rotation.x = Math.sin(t * 1.6) * 0.05 - 0.06 * w - cheer * 0.25;
+      head.current.rotation.z = Math.sin(t * 1.1) * 0.07;
     }
-    if (tail.current) tail.current.rotation.y = Math.sin(t * 3 + w) * 0.5;
-    if (blink.current) blink.current.scale.y = t % 4.2 < 0.12 ? 0.1 : 1;
-    if (s.cheer > 0) s.cheer = Math.max(0, s.cheer - 1 / 60);
+    if (maneRing.current) maneRing.current.rotation.z = Math.sin(t * 2.4) * 0.04 + cheer * 0.4;
+    if (tail.current) tail.current.rotation.y = Math.sin(t * 2.6 + w) * 0.55;
+    if (tailTip.current) tailTip.current.rotation.x = Math.sin(t * 2.6 + 0.8) * 0.4;
+    if (lids.current) lids.current.scale.y = t % 4.2 < 0.12 ? 0.08 : 1;
+    if (s.cheer > 0) s.cheer = Math.max(0, s.cheer - dt);
   });
 
-  const petals = Array.from({ length: 14 }, (_, i) => (i / 14) * Math.PI * 2);
+  const outer = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2);
+  const inner = Array.from({ length: 12 }, (_, i) => (i / 12) * Math.PI * 2 + 0.2);
 
   return (
     <group ref={ref}>
-      {/* soft shadow under Leo */}
       <mesh rotation-x={-Math.PI / 2} position-y={0.02}>
-        <circleGeometry args={[0.75, 24]} />
-        <meshBasicMaterial color="#7a4a10" transparent opacity={0.22} depthWrite={false} />
+        <circleGeometry args={[0.8, 24]} />
+        <meshBasicMaterial color="#7a4a10" transparent opacity={0.24} depthWrite={false} />
       </mesh>
       <group ref={body}>
-        {/* legs */}
+        {/* legs with cream paws */}
         {[
-          [-0.32, 0.38],
-          [0.32, 0.38],
-          [-0.32, -0.38],
-          [0.32, -0.38],
+          [-0.32, 0.36],
+          [0.32, 0.36],
+          [-0.32, -0.4],
+          [0.32, -0.4],
         ].map(([x, z], i) => (
-          <mesh key={i} ref={legs[i]} position={[x, 0.42, z]} material={mats.fur} castShadow>
-            <capsuleGeometry args={[0.15, 0.4, 4, 10]} />
-          </mesh>
+          <group key={i} ref={legs[i]} position={[x, 0.72, z]}>
+            <mesh position-y={-0.3} material={m.fur} castShadow>
+              <capsuleGeometry args={[0.15, 0.36, 4, 10]} />
+              <Ink t={0.025} />
+            </mesh>
+            <mesh position={[0, -0.6, 0.06]} scale={[1, 0.7, 1.2]} material={m.cream}>
+              <sphereGeometry args={[0.16, 12, 10]} />
+            </mesh>
+          </group>
         ))}
-        {/* body */}
-        <mesh position={[0, 0.85, 0]} scale={[0.95, 0.75, 1.15]} material={mats.fur} castShadow>
-          <sphereGeometry args={[0.62, 24, 18]} />
+        {/* body and cream belly */}
+        <mesh position={[0, 0.88, 0]} scale={[0.95, 0.78, 1.15]} material={m.fur} castShadow>
+          <sphereGeometry args={[0.62, 28, 20]} />
+          <Ink t={0.03} />
         </mesh>
-        <mesh position={[0, 0.78, 0.25]} scale={[0.7, 0.55, 0.8]} material={mats.furLight}>
-          <sphereGeometry args={[0.5, 20, 14]} />
+        <mesh position={[0, 0.78, 0.32]} scale={[0.66, 0.6, 0.55]} material={m.cream}>
+          <sphereGeometry args={[0.55, 20, 14]} />
         </mesh>
-        {/* tail */}
-        <group ref={tail} position={[0, 1, -0.65]}>
-          <mesh position={[0, 0.15, -0.3]} rotation-x={-0.9} material={mats.fur}>
-            <capsuleGeometry args={[0.06, 0.6, 4, 8]} />
+        {/* tail: a curve with a fluffy tip */}
+        <group ref={tail} position={[0, 1.02, -0.68]}>
+          <mesh position={[0, 0.12, -0.28]} rotation-x={-0.8} material={m.fur}>
+            <capsuleGeometry args={[0.06, 0.55, 4, 8]} />
           </mesh>
-          <mesh position={[0, 0.42, -0.58]} material={mats.mane}>
-            <sphereGeometry args={[0.15, 12, 10]} />
-          </mesh>
+          <group ref={tailTip} position={[0, 0.34, -0.52]}>
+            <mesh position={[0, 0.16, -0.06]} rotation-x={-0.3} material={m.fur}>
+              <capsuleGeometry args={[0.055, 0.3, 4, 8]} />
+            </mesh>
+            <mesh position={[0, 0.38, -0.1]} material={m.mane}>
+              <icosahedronGeometry args={[0.16, 1]} />
+              <Ink t={0.02} />
+            </mesh>
+          </group>
         </group>
         {/* head */}
-        <group ref={head} position={[0, 1.65, 0.45]}>
-          {petals.map((a, i) => (
-            <mesh key={i} position={[Math.cos(a) * 0.62, Math.sin(a) * 0.62, -0.18]} material={i % 2 ? mats.mane2 : mats.mane} castShadow>
-              <sphereGeometry args={[0.3, 12, 10]} />
+        <group ref={head} position={[0, 1.7, 0.42]}>
+          <group ref={maneRing}>
+            <mesh position={[0, 0, -0.22]} material={m.mane}>
+              <sphereGeometry args={[0.72, 24, 18]} />
+              <Ink t={0.035} />
             </mesh>
-          ))}
-          <mesh position={[0, 0, -0.25]} material={mats.mane}>
-            <sphereGeometry args={[0.66, 20, 16]} />
-          </mesh>
-          <mesh material={mats.fur} castShadow>
-            <sphereGeometry args={[0.55, 24, 18]} />
+            {outer.map((a, i) => (
+              <mesh key={'o' + i} position={[Math.cos(a) * 0.7, Math.sin(a) * 0.7, -0.14]} material={i % 2 ? m.mane : m.mane2} castShadow>
+                <icosahedronGeometry args={[0.28, 1]} />
+              </mesh>
+            ))}
+            {inner.map((a, i) => (
+              <mesh key={'i' + i} position={[Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.02]} material={i % 2 ? m.mane2 : m.mane3}>
+                <icosahedronGeometry args={[0.2, 1]} />
+              </mesh>
+            ))}
+            {/* a tuft on top */}
+            {[-0.15, 0, 0.15].map((x, i) => (
+              <mesh key={'t' + i} position={[x, 0.86 + (i === 1 ? 0.08 : 0), 0.05]} rotation-z={-x * 2} material={m.mane2}>
+                <coneGeometry args={[0.1, 0.3, 6]} />
+              </mesh>
+            ))}
+          </group>
+          <mesh material={m.fur} castShadow>
+            <sphereGeometry args={[0.55, 28, 20]} />
+            <Ink t={0.03} />
           </mesh>
           {/* ears */}
           {[-1, 1].map((sx) => (
-            <group key={sx} position={[sx * 0.4, 0.42, 0]}>
-              <mesh material={mats.fur}>
-                <sphereGeometry args={[0.17, 12, 10]} />
+            <group key={sx} position={[sx * 0.42, 0.42, -0.02]}>
+              <mesh material={m.fur}>
+                <sphereGeometry args={[0.17, 14, 10]} />
+                <Ink t={0.02} />
               </mesh>
-              <mesh position={[0, 0, 0.08]} material={mats.pink}>
+              <mesh position={[0, 0, 0.08]} material={m.pink}>
                 <sphereGeometry args={[0.09, 10, 8]} />
               </mesh>
             </group>
           ))}
-          {/* muzzle */}
-          <mesh position={[-0.13, -0.17, 0.44]} scale={[1, 0.8, 0.8]} material={mats.furLight}>
-            <sphereGeometry args={[0.18, 14, 10]} />
+          {/* muzzle, nose and smile */}
+          <mesh position={[-0.13, -0.19, 0.44]} scale={[1, 0.82, 0.8]} material={m.cream}>
+            <sphereGeometry args={[0.19, 16, 12]} />
           </mesh>
-          <mesh position={[0.13, -0.17, 0.44]} scale={[1, 0.8, 0.8]} material={mats.furLight}>
-            <sphereGeometry args={[0.18, 14, 10]} />
+          <mesh position={[0.13, -0.19, 0.44]} scale={[1, 0.82, 0.8]} material={m.cream}>
+            <sphereGeometry args={[0.19, 16, 12]} />
           </mesh>
-          <mesh position={[0, -0.04, 0.55]} scale={[1.2, 0.8, 0.8]} material={mats.nose}>
-            <sphereGeometry args={[0.08, 12, 8]} />
+          <mesh position={[0, -0.06, 0.56]} rotation-x={Math.PI} scale={[1.3, 0.85, 0.8]} material={m.nose}>
+            <coneGeometry args={[0.08, 0.1, 3]} />
           </mesh>
-          {/* eyes */}
-          <group ref={blink} position={[0, 0.12, 0]}>
+          <mesh position={[0, -0.24, 0.57]} rotation={[0.2, 0, Math.PI]} material={m.nose}>
+            <torusGeometry args={[0.07, 0.014, 6, 16, Math.PI]} />
+          </mesh>
+          {/* eyes: white, brown iris, two sparkles; brows above */}
+          <group ref={lids} position={[0, 0.12, 0]}>
             {[-1, 1].map((sx) => (
-              <group key={sx} position={[sx * 0.2, 0, 0.47]}>
-                <mesh scale={[1, 1.3, 0.6]} material={mats.dark}>
-                  <sphereGeometry args={[0.085, 12, 10]} />
+              <group key={sx} position={[sx * 0.2, 0, 0.45]}>
+                <mesh scale={[1, 1.25, 0.6]} material={m.white}>
+                  <sphereGeometry args={[0.115, 14, 12]} />
                 </mesh>
-                <mesh position={[0.03, 0.05, 0.05]} material={mats.white}>
+                <mesh position={[0, -0.01, 0.05]} scale={[1, 1.2, 0.6]} material={m.iris}>
+                  <sphereGeometry args={[0.085, 14, 12]} />
+                </mesh>
+                <mesh position={[0, -0.01, 0.075]} scale={[1, 1.2, 0.6]} material={m.dark}>
+                  <sphereGeometry args={[0.055, 12, 10]} />
+                </mesh>
+                <mesh position={[0.035, 0.05, 0.11]} material={m.white}>
                   <sphereGeometry args={[0.03, 8, 6]} />
+                </mesh>
+                <mesh position={[-0.03, -0.04, 0.11]} material={m.white}>
+                  <sphereGeometry args={[0.014, 6, 4]} />
                 </mesh>
               </group>
             ))}
           </group>
-          {/* cheeks */}
           {[-1, 1].map((sx) => (
-            <mesh key={sx} position={[sx * 0.33, -0.12, 0.38]} material={mats.cheek}>
-              <sphereGeometry args={[0.08, 10, 8]} />
+            <mesh key={sx} position={[sx * 0.2, 0.33, 0.44]} rotation-z={Math.PI / 2 + sx * 0.25} material={m.nose}>
+              <capsuleGeometry args={[0.022, 0.1, 3, 6]} />
+            </mesh>
+          ))}
+          {[-1, 1].map((sx) => (
+            <mesh key={sx} position={[sx * 0.34, -0.1, 0.4]} material={m.cheek}>
+              <sphereGeometry args={[0.085, 10, 8]} />
             </mesh>
           ))}
         </group>

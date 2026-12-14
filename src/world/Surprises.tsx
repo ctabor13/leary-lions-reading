@@ -95,7 +95,8 @@ function SurpriseSpot({ s, found, onFind }: { s: Surprise; found: boolean; onFin
   return (
     <group
       position={[s.at[0], y, s.at[1]]}
-      onPointerDown={(e) => {
+      onClick={(e) => {
+        if (e.delta > 10) return;
         e.stopPropagation();
         const a = anim.current;
         a.wiggle = 1;
