@@ -404,11 +404,11 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
   if (use3D) {
     return (
       <>
-        <Suspense fallback={<World><div className="center-col"><Loading text="Building the savanna…" /></div></World>}>
+        <Suspense fallback={<World><div className="center-col"><Loading text="Building the island…" /></div></World>}>
           <WorldHome
             home={home}
             paused={screen.kind === 'play' || book}
-            hud={hud}
+            onSignOut={() => { hush(); onSignOut(); }}
             onPlay={play}
             renderHub={(level, close) => <Hub level={level} onBack={close} onPlay={play} embedded />}
             stars={stars}

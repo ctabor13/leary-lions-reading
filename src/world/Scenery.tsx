@@ -15,16 +15,16 @@ export function Sky() {
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
-          top: { value: new THREE.Color('#5fb8ff') },
-          mid: { value: new THREE.Color('#aee0ff') },
-          bottom: { value: new THREE.Color('#e9f7ff') },
-          sunDir: { value: new THREE.Vector3(0.7, 0.32, -0.4).normalize() },
+          top: { value: new THREE.Color('#4f9fe8') },
+          mid: { value: new THREE.Color('#a6d6ff') },
+          bottom: { value: new THREE.Color('#ffe3b8') },
+          sunDir: { value: new THREE.Vector3(0.55, 0.22, -0.8).normalize() },
         },
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; uniform vec3 sunDir; varying vec3 vDir;
           void main(){
             float h = vDir.y;
-            vec3 c = mix(bottom, mid, smoothstep(-0.05, 0.25, h));
+            vec3 c = mix(bottom, mid, smoothstep(-0.1, 0.32, h));
             c = mix(c, top, smoothstep(0.25, 0.8, h));
             float s = max(dot(normalize(vDir), sunDir), 0.0);
             c += vec3(1.0,0.9,0.6) * pow(s, 300.0) * 1.2 + vec3(1.0,0.8,0.5) * pow(s, 12.0) * 0.35;
@@ -35,23 +35,15 @@ export function Sky() {
   );
   return (
     <mesh material={mat}>
-      <sphereGeometry args={[180, 32, 16]} />
+      <sphereGeometry args={[400, 32, 16]} />
     </mesh>
   );
 }
 
-export function Ground({ onTap }: { onTap: (p: THREE.Vector3) => void }) {
+export function Ground() {
   const geo = useMemo(() => makeGround(), []);
   return (
-    <mesh
-      geometry={geo}
-      receiveShadow
-      onClick={(e) => {
-        if (e.delta > 10) return; // a swipe to look around, not a tap
-        e.stopPropagation();
-        onTap(e.point);
-      }}
-    >
+    <mesh geometry={geo} receiveShadow>
       <meshStandardMaterial vertexColors flatShading roughness={1} />
     </mesh>
   );
@@ -86,7 +78,7 @@ export function Rocks() {
     const r = rand(99);
     const out: { x: number; z: number; s: number; r: number; m: THREE.Material }[] = [];
     let guard = 0;
-    while (out.length < 22 && guard++ < 600) {
+    while (out.length < 10 && guard++ < 600) {
       const x = (r() - 0.5) * 70;
       const z = (r() - 0.5) * 70;
       if (!isOpen(x, z, 1.5)) continue;
@@ -110,9 +102,9 @@ export function Clouds() {
   const group = useRef<THREE.Group>(null);
   const clouds = useMemo(() => {
     const r = rand(11);
-    return Array.from({ length: 7 }, () => ({ x: (r() - 0.5) * 120, y: 22 + r() * 10, z: -40 - r() * 40, s: 2 + r() * 2.5 }));
+    return Array.from({ length: 9 }, () => ({ x: (r() - 0.5) * 140, y: 8 + r() * 16, z: -50 - r() * 50, s: 2.5 + r() * 3 }));
   }, []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, emissive: '#fff4e0', emissiveIntensity: 0.4 }), []);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, emissive: '#fff8ee', emissiveIntensity: 0.7 }), []);
   useFrame((_, dt) => {
     group.current?.children.forEach((c) => {
       c.position.x += dt * 0.6;

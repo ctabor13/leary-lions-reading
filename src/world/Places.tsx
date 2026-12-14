@@ -1,17 +1,17 @@
-import { Html } from '@react-three/drei';
+// The five places on the island. Tap one and Leo walks there over a bridge. Each has a carved wooden sign.
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
-import { Pic } from '../ui/common';
-import { heightAt, placeById, type PlaceId } from './ground';
+import { CAMPFIRE, heightAt, placeById, uv, type PlaceId } from './ground';
 import { Sprite } from './Scenery';
 import { Baobab } from './Plants';
-import { LeoHouse, Treehouse } from './Village';
-import { Water, Waterfall, LilyPads } from './Water';
+import { Flag, LeoHouse, RoundHut, Treehouse } from './Village';
 import { Fireflies, Smoke } from './Life';
 import { worldSay } from './events';
 import { sfx } from '../lib/sound';
 import { tileParts } from '../lib/lines';
+import { Sign } from './Sign';
+import { Lantern } from './Center';
 
 const flat = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
   new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
@@ -19,44 +19,53 @@ const flat = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters
 const wood = flat('#a4693a');
 const woodDark = flat('#7a4a25');
 const roofMat = flat('#d9a441');
-const stone = flat('#b9a48a');
 const stone2 = flat('#9e8a72');
 const leaf = flat('#5fa04a');
 const leaf2 = flat('#7cbf52');
 
-/** A place in the world: tap it and Leo walks there. Shows its name, and a bouncing star when a mission waits. */
-function PlaceShell(props: { id: PlaceId; label: string; missions: number; onPick: (id: PlaceId) => void; children: ReactNode; labelY?: number; turn?: number }) {
+/** Where each place's sign stands, relative to the place (in screen terms: right, and away from the camera). */
+const SIGN_AT: Record<PlaceId, [number, number]> = {
+  stories: [3.4, -3.2],
+  words: [-3.2, -3.4],
+  sounds: [0.2, -3.9],
+  den: [0.6, -4.1],
+  tent: [0.2, -3.9],
+};
+
+/** A place in the world: tap it and Leo walks there. The building turns its door toward the middle of the island;
+ * the sign faces the camera. A spinning star floats over it while a mission waits there. */
+function PlaceShell(props: { id: PlaceId; missions: number; onPick: (id: PlaceId) => void; children: ReactNode; starY?: number; signWidth?: number }) {
   const p = placeById(props.id);
   const star = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (star.current) {
-      star.current.position.y = (props.labelY ?? 5) + 1.6 + Math.sin(clock.elapsedTime * 3) * 0.25;
+      star.current.position.y = (props.starY ?? 5.5) + Math.sin(clock.elapsedTime * 3) * 0.3;
       star.current.rotation.y = clock.elapsedTime * 1.5;
     }
   });
+  const turn = Math.atan2(-p.at[0], -p.at[1]);
+  const [sx, sz] = uv(...SIGN_AT[props.id]);
+  const pick = () => props.onPick(props.id);
   return (
     <group
       position={[p.at[0], heightAt(p.at[0], p.at[1]), p.at[1]]}
       onClick={(e) => {
         if (e.delta > 10) return; // a swipe to look around, not a tap
         e.stopPropagation();
-        props.onPick(props.id);
+        pick();
       }}
     >
-      <group rotation-y={props.turn ?? 0}>{props.children}</group>
-      <Html position={[0, props.labelY ?? 5, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
-        <div className="place-label" style={{ ['--c' as string]: p.color }}>
-          <Pic e={p.icon} size={30} />
-          {props.label}
-          {props.missions > 0 && <span className="place-badge">{props.missions}</span>}
-        </div>
-      </Html>
+      <group rotation-y={turn}>{props.children}</group>
+      <group position={[sx, heightAt(p.at[0] + sx, p.at[1] + sz) - heightAt(p.at[0], p.at[1]) - 0.1, sz]} rotation-y={Math.PI / 4}>
+        <Sign text={p.name} icon={p.icon} width={props.signWidth ?? 5.6} lift={1.1} />
+      </group>
       {props.missions > 0 && (
         <group ref={star}>
-          <mesh>
-            <octahedronGeometry args={[0.55, 0]} />
-            <meshStandardMaterial color="#ffd23f" emissive="#ffb800" emissiveIntensity={0.7} flatShading />
+          <mesh scale={[1, 1, 0.45]}>
+            <octahedronGeometry args={[0.8, 0]} />
+            <meshStandardMaterial color="#ffd23f" emissive="#ffb800" emissiveIntensity={0.9} flatShading />
           </mesh>
+          <pointLight color="#ffd66b" intensity={4} distance={6} />
         </group>
       )}
     </group>
@@ -64,7 +73,7 @@ function PlaceShell(props: { id: PlaceId; label: string; missions: number; onPic
 }
 
 /** A sprite that hops and says its letter when tapped. */
-function Critter({ e, size, position, word, letter }: { e: string; size: number; position: [number, number, number]; word: string; letter: string }) {
+export function Critter({ e, size, position, word, letter }: { e: string; size: number; position: [number, number, number]; word: string; letter: string }) {
   const g = useRef<THREE.Group>(null);
   const hop = useRef(0);
   useFrame((_, dt) => {
@@ -88,7 +97,7 @@ function Critter({ e, size, position, word, letter }: { e: string; size: number;
 }
 
 /** The hippo: tap it and it ducks under, then bursts up with a splash. */
-function Hippo() {
+export function Hippo() {
   const g = useRef<THREE.Group>(null);
   const rings = useRef<THREE.Group>(null);
   const dive = useRef(0);
@@ -105,7 +114,7 @@ function Hippo() {
     });
   });
   return (
-    <group position={[1.8, 0, 0.6]}>
+    <group>
       <group ref={g}>
         <Sprite
           e="🦛"
@@ -128,77 +137,6 @@ function Hippo() {
         ))}
       </group>
     </group>
-  );
-}
-
-function Ripples() {
-  const rings = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)];
-  useFrame(({ clock }) => {
-    rings.forEach((r, i) => {
-      if (!r.current) return;
-      const t = (clock.elapsedTime * 0.35 + i / 3) % 1;
-      r.current.scale.setScalar(0.4 + t * 4);
-      (r.current.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - t);
-    });
-  });
-  return (
-    <>
-      {rings.map((r, i) => (
-        <mesh key={i} ref={r} rotation-x={-Math.PI / 2} position={[i - 1, 0.08, (i % 2) - 0.5]}>
-          <ringGeometry args={[0.45, 0.5, 32]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.4} depthWrite={false} />
-        </mesh>
-      ))}
-    </>
-  );
-}
-
-export function WateringHole({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
-  const stones = useMemo(
-    () => Array.from({ length: 14 }, (_, i) => {
-      const a = (i / 14) * Math.PI * 2;
-      return { x: Math.cos(a) * 5.3, z: Math.sin(a) * 4.1, s: 0.45 + ((i * 7) % 5) * 0.1, m: i % 2 ? stone : stone2 };
-    }),
-    [],
-  );
-  return (
-    <PlaceShell id="sounds" label="Sound Pond" missions={missions} onPick={onPick} labelY={4.4} turn={Math.PI * 0.85}>
-      <Water radius={4.4} scaleX={1.25} />
-      <LilyPads pads={[[-1.4, 1.2, 1], [2.6, -1.6, 0.8], [-3.2, -0.8, 0.9], [0.8, 2.4, 0.7]]} />
-      {/* rocks with a little waterfall at the back of the pond */}
-      <mesh position={[-1.4, 1.1, -5.3]} scale={[1.8, 1.6, 1.1]} material={stone} castShadow>
-        <dodecahedronGeometry args={[1, 0]} />
-      </mesh>
-      <mesh position={[-3, 0.7, -5]} scale={[1.2, 1.1, 1]} material={stone2} castShadow>
-        <dodecahedronGeometry args={[1, 0]} />
-      </mesh>
-      <mesh position={[0.3, 0.6, -5.1]} scale={[1, 0.9, 0.9]} material={stone2} castShadow>
-        <dodecahedronGeometry args={[1, 0]} />
-      </mesh>
-      <Waterfall position={[-1.4, 0, -4.25]} />
-      <mesh rotation-x={-Math.PI / 2} position-y={0.03} scale={[1.25, 1, 1]}>
-        <circleGeometry args={[4.9, 40]} />
-        <meshStandardMaterial color="#e8cf8c" />
-      </mesh>
-      <Ripples />
-      {stones.map((s, i) => (
-        <mesh key={i} position={[s.x, 0.15, s.z]} scale={[s.s * 1.3, s.s * 0.8, s.s]} material={s.m} castShadow>
-          <dodecahedronGeometry args={[1, 0]} />
-        </mesh>
-      ))}
-      {[-3.6, -3.1, 3.4, 3.9].map((x, i) => (
-        <group key={i} position={[x, 0, i < 2 ? 2.6 : -2.4]}>
-          {[0, 0.25, -0.2].map((dx, j) => (
-            <mesh key={j} position={[dx, 0.7 + j * 0.1, j * 0.15]} rotation-z={dx * 0.6} material={leaf}>
-              <cylinderGeometry args={[0.03, 0.05, 1.5 + j * 0.2, 4]} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-      <Critter e="🦩" size={1.8} position={[-2.2, 1, -1.2]} word="flamingo" letter="F" />
-      <Hippo />
-      <Sprite e="🎵" size={1} position={[0.4, 2.4, -0.4]} />
-    </PlaceShell>
   );
 }
 
@@ -225,7 +163,7 @@ function letterTexture(l: string, color: string) {
   return t;
 }
 
-function LetterCrate({ l, color, position, r = 0, s = 1 }: { l: string; color: string; position: [number, number, number]; r?: number; s?: number }) {
+export function LetterCrate({ l, color, position, r = 0, s = 1 }: { l: string; color: string; position: [number, number, number]; r?: number; s?: number }) {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ map: letterTexture(l, color), roughness: 0.8 }), [l, color]);
   const m = useRef<THREE.Mesh>(null);
   const hop = useRef(0);
@@ -275,49 +213,265 @@ function Palm({ position, s = 1 }: { position: [number, number, number]; s?: num
   );
 }
 
-export function Workshop({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
+/** A gramophone horn: the Sound Builder's trademark. Tap it for a toot. */
+function Horn() {
+  const g = useRef<THREE.Group>(null);
+  const toot = useRef(0);
+  useFrame((_, dt) => {
+    toot.current = Math.max(0, toot.current - dt * 2);
+    if (g.current) g.current.scale.setScalar(1 + Math.sin(toot.current * Math.PI * 3) * 0.12);
+  });
   return (
-    <PlaceShell id="words" label="Word Workshop" missions={missions} onPick={onPick} labelY={5.6} turn={-0.61 + 0.85}>
-      <group rotation-y={-0.85}>
-        <mesh position={[0, 1.3, 0]} material={wood} castShadow receiveShadow>
-          <boxGeometry args={[4.2, 2.6, 3.2]} />
-        </mesh>
-        <mesh position={[0, 3.35, 0]} rotation-y={Math.PI / 4} scale={[1.6, 1, 1.25]} material={roofMat} castShadow>
-          <coneGeometry args={[2.4, 1.6, 4]} />
-        </mesh>
-        <mesh position={[0, 1.0, 1.62]} material={woodDark}>
-          <boxGeometry args={[1.2, 2, 0.1]} />
-        </mesh>
-        <mesh position={[1.4, 1.6, 1.62]}>
-          <boxGeometry args={[0.8, 0.7, 0.08]} />
-          <meshStandardMaterial color="#ffe9a8" emissive="#ffcf5a" emissiveIntensity={0.6} />
-        </mesh>
-        <mesh position={[-1.2, 3.6, -0.5]} material={stone2} castShadow>
-          <boxGeometry args={[0.6, 1.6, 0.6]} />
-        </mesh>
-        <Smoke position={[-1.2, 4.5, -0.5]} />
-        {[-0.85, 0.85].map((x) => (
-          <group key={x} position={[x, 2.35, 1.75]}>
-            <mesh>
-              <boxGeometry args={[0.22, 0.3, 0.22]} />
-              <meshStandardMaterial color="#ffcf5a" emissive="#ffb020" emissiveIntensity={1.6} />
-            </mesh>
-            <pointLight color="#ffc060" intensity={2.5} distance={4} />
-          </group>
-        ))}
+    <group
+      ref={g}
+      onClick={(e) => {
+        if (e.delta > 10) return;
+        e.stopPropagation();
+        toot.current = 1;
+        sfx.boing();
+      }}
+    >
+      <mesh position-y={0.35} material={woodDark} castShadow>
+        <boxGeometry args={[0.9, 0.7, 0.9]} />
+      </mesh>
+      <mesh position={[0, 0.9, 0]} rotation-x={0.5} material={flat('#e0a63a', { metalness: 0.4, roughness: 0.4 })}>
+        <cylinderGeometry args={[0.06, 0.06, 0.6, 6]} />
+      </mesh>
+      <mesh position={[0, 1.45, 0.4]} rotation-x={-1.0} material={flat('#ffc94a', { metalness: 0.5, roughness: 0.35 })} castShadow>
+        <cylinderGeometry args={[0.75, 0.08, 1.2, 14, 1, true]} />
+      </mesh>
+    </group>
+  );
+}
+
+export function SoundHut({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
+  return (
+    <PlaceShell id="sounds" missions={missions} onPick={onPick} starY={6.4}>
+      <RoundHut r={2.5} h={2.1} />
+      <group position={[0, 4.7, 0]}>
+        <Flag color="#ff7a59" pic="👂" />
       </group>
-      <LetterCrate l="a" color="#ff6a4a" position={[2.6, 0.45, 2.2]} r={0.3} />
-      <LetterCrate l="b" color="#3a86ff" position={[3.4, 0.45, 1.3]} r={-0.4} />
-      <LetterCrate l="c" color="#2bb673" position={[2.95, 1.35, 1.8]} r={0.1} s={0.85} />
-      <LetterCrate l="sh" color="#8f6bff" position={[-2.8, 0.45, 2.2]} r={-0.2} />
-      <Palm position={[-3.6, 0, -1.8]} s={1.1} />
-      <Palm position={[3.8, 0, -1.4]} s={0.9} />
-      <Sprite e="🔤" size={1.3} position={[0, 4.6, 0.4]} />
+      <LetterCrate l="a" color="#ff6a4a" position={[-2.6, 0.45, 2.4]} r={0.3} />
+      <LetterCrate l="b" color="#3a86ff" position={[-3.5, 0.45, 1.5]} r={-0.4} />
+      <LetterCrate l="c" color="#2bb673" position={[-3.05, 1.35, 2.0]} r={0.1} s={0.85} />
+      <group position={[2.7, 0, 2.1]} rotation-y={-0.5}>
+        <Horn />
+      </group>
+      <Lantern position={[1.3, 0, 3.2]} />
+      <Sprite e="🎵" size={1} position={[1.4, 5.2, 0.6]} />
     </PlaceShell>
   );
 }
 
-function Fire() {
+export function WordHut({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
+  return (
+    <PlaceShell id="words" missions={missions} onPick={onPick} starY={6.6}>
+      <mesh position={[0, 1.3, 0]} material={wood} castShadow receiveShadow>
+        <boxGeometry args={[4.2, 2.6, 3.2]} />
+      </mesh>
+      <mesh position={[0, 3.35, 0]} rotation-y={Math.PI / 4} scale={[1.6, 1, 1.25]} material={roofMat} castShadow>
+        <coneGeometry args={[2.4, 1.6, 4]} />
+      </mesh>
+      <mesh position={[0, 1.0, 1.62]} material={woodDark}>
+        <boxGeometry args={[1.2, 2, 0.1]} />
+      </mesh>
+      <mesh position={[1.4, 1.6, 1.62]}>
+        <boxGeometry args={[0.8, 0.7, 0.08]} />
+        <meshStandardMaterial color="#ffe9a8" emissive="#ffcf5a" emissiveIntensity={0.6} />
+      </mesh>
+      <mesh position={[-1.2, 3.6, -0.5]} material={stone2} castShadow>
+        <boxGeometry args={[0.6, 1.6, 0.6]} />
+      </mesh>
+      <Smoke position={[-1.2, 4.5, -0.5]} />
+      {[-0.85, 0.85].map((x) => (
+        <mesh key={x} position={[x, 2.35, 1.75]}>
+          <boxGeometry args={[0.22, 0.3, 0.22]} />
+          <meshStandardMaterial color="#ffcf5a" emissive="#ffb020" emissiveIntensity={1.6} />
+        </mesh>
+      ))}
+      {/* c-a-t spelled out in blocks, and a pile of spare letters */}
+      <LetterCrate l="c" color="#ff6a4a" position={[-1.1, 0.45, 3.1]} r={0.15} />
+      <LetterCrate l="a" color="#3a86ff" position={[0, 0.45, 3.25]} r={-0.1} />
+      <LetterCrate l="t" color="#2bb673" position={[1.1, 0.45, 3.1]} r={0.2} />
+      <LetterCrate l="sh" color="#8f6bff" position={[2.9, 0.45, 1.4]} r={-0.2} />
+      <LetterCrate l="m" color="#ff9f1c" position={[2.8, 1.35, 1.2]} r={0.3} s={0.8} />
+      <Palm position={[-3.4, 0, -1.6]} s={1} />
+      <Sprite e="🔤" size={1.3} position={[0, 4.9, 0.4]} />
+    </PlaceShell>
+  );
+}
+
+export function StoryTree({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
+  return (
+    <PlaceShell id="stories" missions={missions} onPick={onPick} starY={10.6}>
+      <group position={[0, 0, -0.6]}>
+        <Baobab x={0} z={0} s={1.35} />
+        <group scale={1.35}>
+          <Treehouse />
+        </group>
+      </group>
+      {/* a big storybook on a stand by the ladder */}
+      <group position={[2.4, 0, 2.6]} rotation-y={-0.5}>
+        <mesh position={[0, 0.6, 0]} material={woodDark} castShadow>
+          <boxGeometry args={[0.25, 1.2, 0.25]} />
+        </mesh>
+        <mesh position={[0, 1.3, 0.05]} rotation-x={-0.5} material={flat('#2ec4b6')} castShadow>
+          <boxGeometry args={[1.6, 0.12, 1.1]} />
+        </mesh>
+        <mesh position={[0, 1.38, 0.08]} rotation-x={-0.5} material={flat('#fffaf0')}>
+          <boxGeometry args={[1.45, 0.06, 0.95]} />
+        </mesh>
+      </group>
+      {/* stacks of books */}
+      {[
+        [-2.2, 2.4],
+        [-2.9, 1.5],
+      ].map(([x, z], i) => (
+        <group key={i} position={[x, 0, z]} rotation-y={i}>
+          {['#ff6b5a', '#ffd23f', '#3a86ff', '#8f6bff'].slice(0, 4 - i).map((c, j) => (
+            <mesh key={j} position-y={0.12 + j * 0.22} rotation-y={j * 0.4} material={flat(c)} castShadow>
+              <boxGeometry args={[0.9, 0.2, 0.65]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      <Lantern position={[-1.2, 0, 3.4]} />
+      <Lantern position={[3.4, 0, 0.6]} />
+      <Sprite e="📖" size={1.2} position={[2.4, 2.6, 2.6]} />
+      <Sprite e="🦉" size={1.4} position={[1, 8.8, -1.6]} />
+    </PlaceShell>
+  );
+}
+
+/** The story campfire with log seats, beside the treehouse. Tap the fire for a big whoosh. */
+export function Campfire() {
+  const y = heightAt(...CAMPFIRE);
+  return (
+    <group position={[CAMPFIRE[0], y, CAMPFIRE[1]]}>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.04}>
+        <circleGeometry args={[1.3, 20]} />
+        <meshStandardMaterial color="#8c7a68" />
+      </mesh>
+      {Array.from({ length: 10 }, (_, i) => {
+        const a = (i / 10) * Math.PI * 2;
+        return (
+          <mesh key={i} position={[Math.cos(a) * 1.3, 0.12, Math.sin(a) * 1.3]} scale={0.25} material={stone2}>
+            <dodecahedronGeometry args={[1, 0]} />
+          </mesh>
+        );
+      })}
+      <Fire />
+      <Smoke position={[0, 1.8, 0]} color="#d8d0c8" size={0.35} rate={0.28} />
+      <Fireflies position={[0, 1.6, 0]} />
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i / 4) * Math.PI * 2 + 0.4 + Math.PI / 4;
+        return (
+          <mesh key={i} position={[Math.sin(a) * 3.1, 0.3, Math.cos(a) * 3.1]} rotation={[0, a, Math.PI / 2]} material={wood} castShadow>
+            <cylinderGeometry args={[0.32, 0.36, 1.5, 8]} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+/** Leo's Den: his cozy house, with a painter's easel out front. */
+export function Den({ onPick, children }: { onPick: (id: PlaceId) => void; children?: ReactNode }) {
+  return (
+    <PlaceShell id="den" missions={0} onPick={onPick}>
+      <LeoHouse />
+      <group position={[-2.9, 0, 2.2]} rotation-y={0.5}>
+        {[-0.4, 0.4].map((x) => (
+          <mesh key={x} position={[x, 0.9, 0]} rotation-z={-x * 0.3} material={woodDark}>
+            <boxGeometry args={[0.1, 1.9, 0.1]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.35, 0.08]} rotation-x={-0.12} material={flat('#fffaf0')} castShadow>
+          <boxGeometry args={[1.2, 1, 0.06]} />
+        </mesh>
+        {['#ff6b5a', '#ffd23f', '#3a86ff', '#2bb673'].map((c, i) => (
+          <mesh key={c} position={[-0.3 + (i % 2) * 0.55, 1.15 + Math.floor(i / 2) * 0.42, 0.13]} rotation-x={-0.12} material={flat(c)}>
+            <circleGeometry args={[0.17, 10]} />
+          </mesh>
+        ))}
+      </group>
+      <Lantern position={[2.3, 0, 3.6]} />
+      <Lantern position={[-1.2, 0, 4]} />
+      {children}
+    </PlaceShell>
+  );
+}
+
+function stripes(a: string, b: string, n: number) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 16;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = i % 2 ? b : a;
+    g.fillRect((i * 256) / n, 0, 256 / n + 1, 16);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** The Sticker Tent: a striped circus tent with flags. Inside is the child's sticker book. */
+export function Tent({ onPick }: { onPick: (id: PlaceId) => void }) {
+  const m = useMemo(() => {
+    const t = stripes('#ff5d8f', '#fff3df', 16);
+    const r = stripes('#ff5d8f', '#ffd23f', 16);
+    return {
+      wall: new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }),
+      roof: new THREE.MeshStandardMaterial({ map: r, roughness: 0.8, flatShading: true }),
+      dark: flat('#5a2140'),
+    };
+  }, []);
+  return (
+    <PlaceShell id="tent" missions={0} onPick={onPick} starY={6.4}>
+      <mesh position-y={1} material={m.wall} castShadow receiveShadow>
+        <cylinderGeometry args={[2.5, 2.6, 2, 16, 1]} />
+      </mesh>
+      <mesh position-y={3.2} material={m.roof} castShadow>
+        <coneGeometry args={[3.1, 2.6, 16, 1]} />
+      </mesh>
+      {Array.from({ length: 16 }, (_, i) => {
+        const a = (i / 16) * Math.PI * 2;
+        return (
+          <mesh key={i} position={[Math.sin(a) * 3.0, 1.82, Math.cos(a) * 3.0]} rotation-y={a} material={i % 2 ? m.roof : m.wall}>
+            <sphereGeometry args={[0.32, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          </mesh>
+        );
+      })}
+      {/* the doorway, with its flaps tied back */}
+      <mesh position={[0, 0.85, 2.52]} material={m.dark}>
+        <planeGeometry args={[1.3, 1.7]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.85, 0.95, 2.6]} rotation-z={s * 0.15} material={m.wall}>
+          <boxGeometry args={[0.35, 1.9, 0.08]} />
+        </mesh>
+      ))}
+      <group position={[0, 4.4, 0]}>
+        <Flag color="#ffd23f" pic="⭐" />
+      </group>
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * 3.4, 0, 1.6]}>
+          <mesh position-y={1.1} material={woodDark}>
+            <cylinderGeometry args={[0.07, 0.09, 2.2, 6]} />
+          </mesh>
+          <mesh position-y={2.3}>
+            <octahedronGeometry args={[0.26, 0]} />
+            <meshStandardMaterial color="#ffd23f" emissive="#ffb800" emissiveIntensity={0.8} flatShading />
+          </mesh>
+        </group>
+      ))}
+      <Sprite e="⭐" size={1} position={[0, 2.3, 2.7]} />
+    </PlaceShell>
+  );
+}
+
+export function Fire() {
   const flames = [useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null), useRef<THREE.Mesh>(null)];
   const light = useRef<THREE.PointLight>(null);
   const sparks = useRef<THREE.Group>(null);
@@ -380,72 +534,3 @@ function Fire() {
   );
 }
 
-export function Campfire({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
-  return (
-    <PlaceShell id="stories" label="Story Tree" missions={missions} onPick={onPick} labelY={10.5} turn={Math.PI / 4}>
-      <group position={[0, 0, -4.4]}>
-        <Baobab x={0} z={0} s={1.35} />
-        <group scale={1.35}>
-          <Treehouse />
-        </group>
-      </group>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.04}>
-        <circleGeometry args={[1.3, 20]} />
-        <meshStandardMaterial color="#8c7a68" />
-      </mesh>
-      {Array.from({ length: 10 }, (_, i) => {
-        const a = (i / 10) * Math.PI * 2;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 1.3, 0.12, Math.sin(a) * 1.3]} scale={0.25} material={stone2}>
-            <dodecahedronGeometry args={[1, 0]} />
-          </mesh>
-        );
-      })}
-      <Fire />
-      <Smoke position={[0, 1.8, 0]} color="#d8d0c8" size={0.35} rate={0.28} />
-      <Fireflies position={[0, 1.6, 0]} />
-      {[0, 1, 2, 3].map((i) => {
-        const a = (i / 4) * Math.PI * 2 + 0.4;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 3.2, 0.35, Math.sin(a) * 3.2]} rotation-y={-a} material={wood} castShadow>
-            <cylinderGeometry args={[0.45, 0.5, 0.7, 8]} />
-          </mesh>
-        );
-      })}
-      {/* a big storybook on a stand */}
-      <group position={[2.9, 0, -1.8]} rotation-y={-0.6}>
-        <mesh position={[0, 0.6, 0]} material={woodDark} castShadow>
-          <boxGeometry args={[0.25, 1.2, 0.25]} />
-        </mesh>
-        <mesh position={[0, 1.3, 0.05]} rotation-x={-0.5} material={flat('#2ec4b6')} castShadow>
-          <boxGeometry args={[1.6, 0.12, 1.1]} />
-        </mesh>
-        <mesh position={[0, 1.38, 0.08]} rotation-x={-0.5} material={flat('#fffaf0')}>
-          <boxGeometry args={[1.45, 0.06, 0.95]} />
-        </mesh>
-      </group>
-      <Sprite e="📖" size={1.2} position={[2.9, 2.6, -1.8]} />
-      <Sprite e="🦉" size={1.4} position={[1, 7.9, -3.4]} />
-    </PlaceShell>
-  );
-}
-
-export function Den({ onPick, children }: { onPick: (id: PlaceId) => void; children?: ReactNode }) {
-  return (
-    <PlaceShell id="den" label="Leo's Den" missions={0} onPick={onPick} labelY={4.6} turn={Math.PI / 4}>
-      <LeoHouse />
-      {[-1.9, 1.9].map((x) => (
-        <group key={x} position={[x * 1.15, 0, 3.6]}>
-          <mesh position-y={0.8} material={woodDark}>
-            <cylinderGeometry args={[0.06, 0.08, 1.6, 6]} />
-          </mesh>
-          <mesh position-y={1.7}>
-            <icosahedronGeometry args={[0.2, 0]} />
-            <meshStandardMaterial color="#ffd27a" emissive="#ffb020" emissiveIntensity={1.8} flatShading />
-          </mesh>
-        </group>
-      ))}
-      {children}
-    </PlaceShell>
-  );
-}

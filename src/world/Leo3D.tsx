@@ -25,6 +25,8 @@ export interface LeoState {
   walk: number;
   /** Counts down while cheering. */
   cheer: number;
+  /** 0 standing, 1 sitting down reading his book. */
+  sit?: number;
 }
 
 /** A thin dark outline (on the higher detail settings), for a cartoon look. */
@@ -49,6 +51,9 @@ export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<Leo
       nose: toon('#5a2a12'),
       pink: toon('#f7a3a0'),
       cheek: new THREE.MeshBasicMaterial({ color: '#ff8f7a', transparent: true, opacity: 0.5 }),
+      cover: toon('#2ec4b6'),
+      paper: toon('#fffaf0'),
+      gold: toon('#ffd23f'),
     }),
     [],
   );
@@ -59,30 +64,47 @@ export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<Leo
   const tailTip = useRef<THREE.Group>(null);
   const lids = useRef<THREE.Group>(null);
   const maneRing = useRef<THREE.Group>(null);
+  const book = useRef<THREE.Group>(null);
+  const page = useRef<THREE.Group>(null);
 
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     const s = state.current;
     const w = s.walk;
     const step = t * 10;
+    const sit = s.sit ?? 0;
     legs.forEach((l, i) => {
-      if (l.current) l.current.rotation.x = Math.sin(step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.75 * w;
+      // sitting: back legs fold forward, front paws come up to hold the book
+      if (l.current) l.current.rotation.x = Math.sin(step + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.75 * w - sit * (i < 2 ? 1.15 : 1.45);
     });
     const cheer = s.cheer > 0 ? Math.abs(Math.sin(s.cheer * 9)) : 0;
     if (body.current) {
       body.current.position.y = Math.abs(Math.sin(step)) * 0.13 * w + Math.sin(t * 2.2) * 0.035 * (1 - w) + cheer * 0.9;
+      body.current.position.y -= sit * 0.4;
+      body.current.rotation.x = -0.3 * sit;
       body.current.rotation.z = Math.sin(step) * 0.05 * w;
       // squash and stretch when bouncing
       const sq = 1 + Math.sin(t * 2.2) * 0.02 * (1 - w) + cheer * 0.06;
       body.current.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
     }
     if (head.current) {
-      head.current.rotation.x = Math.sin(t * 1.6) * 0.05 - 0.06 * w - cheer * 0.25;
+      head.current.rotation.x = Math.sin(t * 1.6) * 0.05 - 0.06 * w - cheer * 0.25 + sit * (0.3 + Math.sin(t * 0.7) * 0.05);
       head.current.rotation.z = Math.sin(t * 1.1) * 0.07;
     }
     if (maneRing.current) maneRing.current.rotation.z = Math.sin(t * 2.4) * 0.04 + cheer * 0.4;
     if (tail.current) tail.current.rotation.y = Math.sin(t * 2.6 + w) * 0.55;
     if (tailTip.current) tailTip.current.rotation.x = Math.sin(t * 2.6 + 0.8) * 0.4;
+    if (book.current) {
+      const k = Math.max(0, (sit - 0.3) / 0.7);
+      book.current.scale.setScalar(Math.max(0.001, k));
+      book.current.visible = k > 0.01;
+    }
+    if (page.current) {
+      // turn a page every few seconds
+      const p = (t % 6) / 1.2;
+      page.current.rotation.y = 0.38 + ((1 - Math.cos(Math.min(1, p) * Math.PI)) / 2) * (Math.PI - 0.76);
+      page.current.visible = p < 1;
+    }
     if (lids.current) lids.current.scale.y = t % 4.2 < 0.12 ? 0.08 : 1;
     if (s.cheer > 0) s.cheer = Math.max(0, s.cheer - dt);
   });
@@ -122,6 +144,28 @@ export const Leo3D = forwardRef<THREE.Group, { state: React.MutableRefObject<Leo
         <mesh position={[0, 0.78, 0.32]} scale={[0.66, 0.6, 0.55]} material={m.cream}>
           <sphereGeometry args={[0.55, 20, 14]} />
         </mesh>
+        {/* his storybook (only shows while he sits and reads) */}
+        <group ref={book} position={[0, 0.8, 0.98]} rotation-x={0.35} visible={false}>
+          {[-1, 1].map((sx) => (
+            <group key={sx} rotation-y={sx * 0.38}>
+              <mesh position={[sx * 0.3, 0, 0]} material={m.cover}>
+                <boxGeometry args={[0.6, 0.8, 0.05]} />
+                <Ink t={0.015} />
+              </mesh>
+              <mesh position={[sx * 0.28, 0, -0.045]} material={m.paper}>
+                <boxGeometry args={[0.54, 0.74, 0.05]} />
+              </mesh>
+              <mesh position={[sx * 0.3, 0.12, 0.03]} material={m.gold}>
+                <octahedronGeometry args={[0.1, 0]} />
+              </mesh>
+            </group>
+          ))}
+          <group ref={page} visible={false}>
+            <mesh position={[0.27, 0, -0.08]} material={m.paper}>
+              <boxGeometry args={[0.52, 0.72, 0.01]} />
+            </mesh>
+          </group>
+        </group>
         {/* tail: a curve with a fluffy tip */}
         <group ref={tail} position={[0, 1.02, -0.68]}>
           <mesh position={[0, 0.12, -0.28]} rotation-x={-0.8} material={m.fur}>

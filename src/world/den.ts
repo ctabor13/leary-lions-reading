@@ -1,5 +1,6 @@
 // Leo's Den: things kids buy with their stars to decorate the den's yard.
 // What a child owns is kept on their Chromebook (each child has their own device).
+import { pathDistance, placeById, RING, shoreDistance, STREAM, streamDistance } from './ground';
 
 export interface DenItem {
   id: string;
@@ -34,19 +35,32 @@ export const DEN_ITEMS: DenItem[] = [
 
 export const denItem = (id: string) => DEN_ITEMS.find((i) => i.id === id);
 
-// Spots around the den, in the den's own frame (+z is out of its door), turned to face the camera.
-const YARD_LOCAL: [number, number][] = [
-  [-4.4, 4.6], [4.4, 4.6], [-6.2, 1.6], [6.2, 1.6], [-3.2, 7.6], [3.2, 7.6], [-7.6, 4.8], [7.6, 4.8],
-  [-6.4, -2], [6.4, -2], [-8.8, 0.8], [8.8, 0.8], [-5.6, 9.6], [5.6, 9.6], [-9.6, 6.8], [9.6, 6.8],
-  [-4.4, -4.6], [4.4, -4.6],
-];
-const DEN_TURN = Math.PI / 4;
-
-/** Spots in the den's yard (world coordinates), filled in order. */
-export const YARD: [number, number][] = YARD_LOCAL.map(([x, z]) => [
-  x * Math.cos(DEN_TURN) + z * Math.sin(DEN_TURN),
-  -x * Math.sin(DEN_TURN) + z * Math.cos(DEN_TURN),
-]);
+// Spots in the den's yard (world coordinates), filled in order: nearest first, on the island and clear of the
+// stream and the path.
+function yardSpots(): [number, number][] {
+  const [dx, dz] = placeById('den').at;
+  const out: [number, number][] = [];
+  const cands: [number, number, number][] = [];
+  for (const r of [4.6, 6.3, 8]) {
+    const n = Math.round(r * 2.6);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r;
+      const x = dx + Math.cos(a) * r;
+      const z = dz + Math.sin(a) * r;
+      // the front (toward the camera, +x +z) first, so new things are easy to see
+      cands.push([x, z, r * 2 - (Math.cos(a) + Math.sin(a)) * 0.9]);
+    }
+  }
+  cands.sort((p, q) => p[2] - q[2]);
+  for (const [x, z] of cands) {
+    if (out.length >= 18) break;
+    if (shoreDistance(x, z) < 2.4 || streamDistance(x, z) < STREAM + 1.5 || Math.hypot(x, z) < RING + STREAM + 1.4) continue;
+    if (pathDistance(x, z) < 1.4 || out.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < 2)) continue;
+    out.push([x, z]);
+  }
+  return out;
+}
+export const YARD: [number, number][] = yardSpots();
 
 export interface DenState {
   /** Stars spent so far. */

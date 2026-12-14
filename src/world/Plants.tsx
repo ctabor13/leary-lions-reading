@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { sfx } from '../lib/sound';
-import { heightAt, isOpen, pathDistance, PLACES, rand, WORLD_RADIUS } from './ground';
+import { heightAt, isOpen, pathDistance, PLACES, PLAT_R, rand, shoreDistance, sideOf, STREAM, streamDistance, WORLD_RADIUS } from './ground';
 import { byTier, useTier } from './quality';
 
 const flat = (color: string) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9 });
@@ -92,6 +92,28 @@ export function Baobab({ x, z, s = 1 }: { x: number; z: number; s?: number }) {
   );
 }
 
+const jt = { trunk: flat('#7a5432'), a: flat('#3f8f3f'), b: flat('#56a845'), c: flat('#6cbd4f') };
+
+/** A round, layered rainforest tree for the jungle side. */
+function JungleTree({ x, z, s, r }: { x: number; z: number; s: number; r: number }) {
+  return (
+    <group position={[x, heightAt(x, z), z]} scale={s} rotation-y={r}>
+      <mesh position-y={1.6} material={jt.trunk} castShadow>
+        <cylinderGeometry args={[0.22, 0.38, 3.2, 7]} />
+      </mesh>
+      <mesh position={[0, 3.5, 0]} scale={[1.6, 1.1, 1.6]} material={jt.a} castShadow>
+        <icosahedronGeometry args={[1.2, 1]} />
+      </mesh>
+      <mesh position={[0.6, 4.3, 0.3]} scale={[1.2, 0.95, 1.2]} material={jt.b} castShadow>
+        <icosahedronGeometry args={[1.1, 1]} />
+      </mesh>
+      <mesh position={[-0.5, 4.6, -0.3]} scale={[1, 0.8, 1]} material={jt.c} castShadow>
+        <icosahedronGeometry args={[0.9, 1]} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Trees() {
   const tier = useTier();
   const trees = useMemo(() => {
@@ -104,8 +126,10 @@ export function Trees() {
       const x = Math.cos(a) * d;
       const z = Math.sin(a) * d;
       if (!isOpen(x, z, 3) || out.some((t) => Math.hypot(t.x - x, t.z - z) < 4.6)) continue;
-      // Tall trees only at the back and the far sides, so nothing hides the village from the camera.
-      if (x + z > -6 && Math.abs(x - z) < 20) continue;
+      // Keep the front edge (nearest the camera) low, so nothing hides the island.
+      const v = -(x + z) * Math.SQRT1_2;
+      const u = (x - z) * Math.SQRT1_2;
+      if (v < -9 && Math.abs(u) < 15) continue;
       out.push({ x, z, s: 0.85 + r() * 0.6, r: r() * 6 });
     }
     return out;
@@ -113,9 +137,7 @@ export function Trees() {
   const n = byTier(tier, 30, 24, 16);
   return (
     <group>
-      {trees.slice(0, n).map((t, i) => (
-        <Acacia key={i} {...t} />
-      ))}
+      {trees.slice(0, n).map((t, i) => (sideOf(t.x, t.z) > 3 ? <JungleTree key={i} {...t} /> : <Acacia key={i} {...t} />))}
     </group>
   );
 }
@@ -172,6 +194,7 @@ export function Grass() {
       const x = (r() - 0.5) * 2 * (WORLD_RADIUS + 4);
       const z = (r() - 0.5) * 2 * (WORLD_RADIUS + 4);
       if (pathDistance(x, z) < 1.1) continue;
+      if (shoreDistance(x, z) < 0.6 || streamDistance(x, z) < STREAM + 0.5 || Math.hypot(x, z) < PLAT_R + 2.2) continue;
       if (PLACES.some((p) => Math.hypot(x - p.at[0], z - p.at[1]) < 5.5)) continue;
       m.position.set(x, heightAt(x, z) - 0.03, z);
       m.rotation.set(0, r() * 6, 0);

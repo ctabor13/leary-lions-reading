@@ -29,6 +29,8 @@ export const TICKLES = ['Hee hee! That tickles!', 'Roar!', 'Hi, friend!', 'Boop!
 
 const recent = new Map<string[], string[]>();
 /** A random line from a pool, never one of the last few said. */
+export const LEO_TAPS = ['I love to read!', 'Tap a hut to play with me!', 'Roar! Books are the best!', 'Reading makes me happy!'];
+
 export function pick(pool: string[]): string {
   const last = recent.get(pool) ?? [];
   const fresh = pool.filter((x) => !last.includes(x));
@@ -132,7 +134,10 @@ export const L = {
   stickerBook: (): Parts => ['Here is your sticker book!'],
 
   // The 3D world
-  worldHello: (): Parts => ['Hi there! Tap the ground to walk, or tap a place to play!'],
+  worldHello: (): Parts => ['Hi there! Tap a hut to play, or tap things to find surprises!'],
+  leoTap: (): Parts => [pick(LEO_TAPS)],
+  signTap: (): Parts => ['We are the Leary Lions! Roar!'],
+  journey: (): Parts => ['Look how far you have come!'],
   missionsFirst: (): Parts => ["Let's do your missions first! Tap one at the bottom."],
   found: (a: string, word: string, letter: string): Parts => [`You found ${a} ${word}!`, `${letter} is for ${word}!`],
   animal: (a: string, word: string, letter: string): Parts => [`${cap(a)} ${word}!`, `${letter} is for ${word}!`],
@@ -143,9 +148,9 @@ export const L = {
   worldBits: (): Parts => ['Splash!', 'H is for hippo!', 'F is for flamingo!', 'Whoosh! What a big fire!', 'M is for monkey!', 'P is for parrot!'],
   arrive: (place: 'sounds' | 'words' | 'stories' | 'den'): Parts => [
     {
-      sounds: 'Welcome to the watering hole! Let\'s play with sounds!',
-      words: 'Welcome to the jungle workshop! Let\'s build some words!',
-      stories: 'Welcome to the campfire! Let\'s build a story!',
+      sounds: 'Welcome to the Sound Builder hut! Let\'s play with sounds!',
+      words: 'Welcome to the Word Builder hut! Let\'s build some words!',
+      stories: 'Welcome to the story treehouse! Let\'s build a story!',
       den: 'Welcome home to my den! What should we get for the yard?',
     }[place],
   ],

@@ -8,7 +8,7 @@ import { DEN_ITEMS, yardFull, type DenItem, type DenState } from './den';
 
 /** Leo's shop: spend stars on things for the den. */
 export function DenShop(props: { stars: number; den: DenState; onBuy: (item: DenItem) => void; onBook: () => void }) {
-  const left = props.stars - props.den.spent;
+  const left = Math.max(0, props.stars - props.den.spent);
   const full = yardFull(props.den);
   const owned = (id: string) => props.den.items.filter((x) => x === id).length;
   return (

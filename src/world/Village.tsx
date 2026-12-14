@@ -1,4 +1,4 @@
-// The buildings of Lion Village: chunky, rounded, cozy pieces.
+// The buildings on Leo's island: chunky, rounded, cozy pieces.
 import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
@@ -99,7 +99,7 @@ export function RoundHut({ r = 2, h = 1.8, wall = M.wall, roof = M.thatch, roof2
 }
 
 /** A flag that waves. */
-function Flag({ color = '#ff6b5a', pic }: { color?: string; pic?: string }) {
+export function Flag({ color = '#ff6b5a', pic }: { color?: string; pic?: string }) {
   const cloth = useRef<THREE.Mesh>(null);
   const geo = useMemo(() => new THREE.PlaneGeometry(1.1, 0.7, 10, 4), []);
   const base = useMemo(() => Float32Array.from(geo.attributes.position.array as Float32Array), [geo]);
@@ -284,7 +284,7 @@ export function Crane() {
   );
 }
 
-/** A treehouse platform up in the Story Tree, with a rope ladder and a string of lights. */
+/** A treehouse platform up in the story treehouse, with a rope ladder and a string of lights. */
 export function Treehouse() {
   const lights = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {

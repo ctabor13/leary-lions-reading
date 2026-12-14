@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { sfx } from '../lib/sound';
 import { worldSay } from './events';
-import { HUTS, heightAt, MUSIC_HUT, placeById, rand, route } from './ground';
+import { CAMPFIRE, HUTS, heightAt, MUSIC_HUT, placeById, rand, route, uv, WATCHTOWER } from './ground';
 import { toonGradient } from './Leo3D';
 import { NEIGHBORS, neighborLine, type Neighbor } from './neighbors';
 
@@ -21,27 +21,32 @@ interface Spot {
 /** Where villagers go and what they do there. */
 function spots(): Spot[] {
   const out: Spot[] = [];
-  const fire = placeById('stories').at;
+  const face = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.4 + Math.PI / 4;
-    const x = fire[0] + Math.sin(a) * 3.2;
-    const z = fire[1] + Math.cos(a) * 3.2;
-    out.push({ x, z, act: 'sit', face: Math.atan2(fire[0] - x, fire[1] - z) });
+    const x = CAMPFIRE[0] + Math.sin(a) * 2.6;
+    const z = CAMPFIRE[1] + Math.cos(a) * 2.6;
+    out.push({ x, z, act: 'sit', face: face(x, z, ...CAMPFIRE) });
   }
-  const pond = placeById('sounds').at;
-  for (const a of [0.9, 1.6, 2.4]) {
-    const x = pond[0] + Math.sin(a) * 6.4;
-    const z = pond[1] + Math.cos(a) * 5.4;
-    out.push({ x, z, act: 'splash', face: Math.atan2(pond[0] - x, pond[1] - z) });
+  // splashing by the stream, between the bridges
+  for (const [du, dv] of [[0.25, -0.97], [-0.9, 0.44], [0.72, 0.69]] as const) {
+    const [x, z] = uv(du * 11.6, dv * 11.6);
+    out.push({ x, z, act: 'splash', face: face(x, z, 0, 0) });
   }
   out.push({ x: MUSIC_HUT[0] + 2.4, z: MUSIC_HUT[1] + 2, act: 'dance', face: 0.8 });
   out.push({ x: MUSIC_HUT[0] - 0.6, z: MUSIC_HUT[1] + 3, act: 'dance', face: 0.4 });
-  const ws = placeById('words').at;
-  out.push({ x: ws[0] - 1.2, z: ws[1] + 4.4, act: 'build', face: 2.4 });
-  out.push({ x: ws[0] + 3.4, z: ws[1] + 1.2, act: 'build', face: -1.6 });
+  const [wu, wv] = [-9.5, 12];
+  for (const [du, dv] of [[3.6, -1.8], [-3.8, -1.2]]) {
+    const [x, z] = uv(wu + du, wv + dv);
+    out.push({ x, z, act: 'build', face: face(x, z, ...placeById('words').at) });
+  }
   for (const [hx, hz, turn] of HUTS) out.push({ x: hx + Math.sin(turn) * 2.6, z: hz + Math.cos(turn) * 2.6, act: 'rest', face: turn });
-  out.push({ x: 10, z: 9, act: 'look', face: 0.8 });
-  out.push({ x: -2, z: 13, act: 'look', face: 0.3 });
+  const [tx, tz] = WATCHTOWER;
+  out.push({ x: tx + 2, z: tz + 2, act: 'look', face: 0.8 });
+  for (const [u, v] of [[-6, -19], [18, -11]]) {
+    const [x, z] = uv(u, v);
+    out.push({ x, z, act: 'look', face: Math.atan2(x, z) });
+  }
   return out;
 }
 

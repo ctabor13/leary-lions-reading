@@ -1,4 +1,4 @@
-// Leo's neighbors in Lion Village: each has a name that starts with their animal's letter.
+// Leo's neighbors on the island: each has a name that starts with their animal's letter.
 
 export interface Neighbor {
   id: string;

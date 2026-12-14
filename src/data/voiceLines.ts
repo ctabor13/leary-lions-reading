@@ -2,7 +2,7 @@
 import { CHAINS, KEYWORDS, rhymeFamilies, SOUND_SKILLS } from './phonics';
 import { buildStory, LIBRARY, NAMES } from './stories';
 import { CVC_PATTERNS, tilesFor, WORDS, wordsFor } from './words';
-import { CHEERS, HALFWAY, L, LAST, letterClip, PRAISE, RETRY, STARTS, storyWord, STREAKS, TICKLES, type Parts } from '../lib/lines';
+import { CHEERS, HALFWAY, L, LAST, LEO_TAPS, letterClip, PRAISE, RETRY, STARTS, storyWord, STREAKS, TICKLES, type Parts } from '../lib/lines';
 import { RANKS, STARS_PER_STICKER } from './fun';
 import { ANIMAL_WORDS, SURPRISES } from '../world/surpriseData';
 import { DEN_ITEMS } from '../world/den';
@@ -35,6 +35,9 @@ export function collectLines() {
   for (const s of SURPRISES) add(L.found(s.a, s.word, s.letter));
   for (const it of DEN_ITEMS) add(L.bought(it.a, it.name));
   add(L.worldBits());
+  for (const t of LEO_TAPS) add([t]);
+  add(L.signTap());
+  add(L.journey());
   for (const n of NEIGHBORS) add(neighborLine(n));
   for (const v of Object.values(ANIMAL_WORDS)) add(L.animal(v.a, v.word, v.letter));
   add(L.buildAlmost(null));

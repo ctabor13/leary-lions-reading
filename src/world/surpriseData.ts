@@ -1,4 +1,4 @@
-// What's hidden around the savanna, and the letters the animals teach. (No imports, so the ground can use it too.)
+// What's hidden around the island, and the letters the animals teach. (No imports, so the ground can use it too.)
 
 export interface Surprise {
   id: string;
@@ -13,16 +13,16 @@ export interface Surprise {
 
 /** Hidden things to find. Each teaches a letter: "B is for bug!" */
 export const SURPRISES: Surprise[] = [
-  { id: 'bug', host: 'rock', at: [9.5, 9.5], e: '🐛', word: 'bug', letter: 'B', a: 'a' },
-  { id: 'frog', host: 'rock', at: [-12, 17], e: '🐸', word: 'frog', letter: 'F', a: 'a' },
-  { id: 'rabbit', host: 'bush', at: [15, 6], e: '🐰', word: 'rabbit', letter: 'R', a: 'a' },
-  { id: 'snake', host: 'grass', at: [-15, 2], e: '🐍', word: 'snake', letter: 'S', a: 'a' },
-  { id: 'monkey', host: 'tree', at: [-17, -4], e: '🐒', word: 'monkey', letter: 'M', a: 'a' },
-  { id: 'turtle', host: 'rock', at: [2, -13], e: '🐢', word: 'turtle', letter: 'T', a: 'a' },
-  { id: 'parrot', host: 'tree', at: [19, 4], e: '🦜', word: 'parrot', letter: 'P', a: 'a' },
-  { id: 'worm', host: 'log', at: [-15, 10], e: '🪱', word: 'worm', letter: 'W', a: 'a' },
-  { id: 'hedgehog', host: 'bush', at: [12, 14], e: '🦔', word: 'hedgehog', letter: 'H', a: 'a' },
-  { id: 'ant', host: 'rock', at: [-2, -19], e: '🐜', word: 'ant', letter: 'A', a: 'an' },
+  { id: 'bug', host: 'rock', at: [10.6, 6.4], e: '🐛', word: 'bug', letter: 'B', a: 'a' },
+  { id: 'frog', host: 'rock', at: [-4.9, 12], e: '🐸', word: 'frog', letter: 'F', a: 'a' },
+  { id: 'rabbit', host: 'bush', at: [18.4, -7.1], e: '🐰', word: 'rabbit', letter: 'R', a: 'a' },
+  { id: 'snake', host: 'grass', at: [-16.3, 12], e: '🐍', word: 'snake', letter: 'S', a: 'a' },
+  { id: 'monkey', host: 'tree', at: [-4.9, -19.1], e: '🐒', word: 'monkey', letter: 'M', a: 'a' },
+  { id: 'turtle', host: 'rock', at: [10.3, 14.5], e: '🐢', word: 'turtle', letter: 'T', a: 'a' },
+  { id: 'parrot', host: 'tree', at: [14.1, -12.7], e: '🦜', word: 'parrot', letter: 'P', a: 'a' },
+  { id: 'worm', host: 'log', at: [-2.1, 19.1], e: '🪱', word: 'worm', letter: 'W', a: 'a' },
+  { id: 'hedgehog', host: 'bush', at: [-15.2, -7.4], e: '🦔', word: 'hedgehog', letter: 'H', a: 'a' },
+  { id: 'ant', host: 'rock', at: [17, 0], e: '🐜', word: 'ant', letter: 'A', a: 'an' },
 ];
 
 /** The wandering animals and their letters. */
