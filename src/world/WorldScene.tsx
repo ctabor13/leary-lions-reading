@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { sfx } from '../lib/sound';
 import { heightAt, isOpen, placeById, PLACES, rand, route, START, WORLD_RADIUS, type PlaceId } from './ground';
 import { Leo3D, type LeoState } from './Leo3D';
+import { Surprises } from './Surprises';
+import type { Surprise } from './surpriseData';
 import { Campfire, Den, WateringHole, Workshop } from './Places';
 import { Clouds, Grass, Ground, Mountains, Rocks, Sky, Sprite, Trees } from './Scenery';
 
@@ -27,6 +29,9 @@ interface Props {
   children?: ReactNode;
   /** Stop drawing (an activity covers the world). */
   paused?: boolean;
+  /** Surprises already found, and what to do when one is. */
+  found?: Set<string>;
+  onFind?: (s: Surprise) => void;
 }
 
 interface Ctrl {
@@ -243,6 +248,7 @@ function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; shadows: boo
       <Workshop missions={props.missions.words ?? 0} onPick={pick} />
       <Campfire missions={props.missions.stories ?? 0} onPick={pick} />
       <Den onPick={pick} />
+      <Surprises found={props.found ?? new Set()} onFind={props.onFind ?? (() => {})} />
       {WANDERERS.map((e, i) => (
         <Animal key={e} e={e} seed={i + 1} onTap={props.onAnimal} />
       ))}

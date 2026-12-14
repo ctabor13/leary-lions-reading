@@ -6,7 +6,7 @@ import { join } from 'node:path';
 const fluent = process.argv[2];
 const files = [];
 const walk = (d) => readdirSync(d).forEach((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : /\.(ts|tsx)$/.test(f) && files.push(join(d, f))));
-['src/kid', 'src/data', 'src/ui', 'src/lib'].forEach(walk);
+['src/kid', 'src/data', 'src/ui', 'src/lib', 'src/world'].forEach(walk);
 files.push('src/App.tsx');
 
 const seg = new Intl.Segmenter('en', { granularity: 'grapheme' });

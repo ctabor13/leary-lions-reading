@@ -4,6 +4,7 @@ import { buildStory, LIBRARY, NAMES } from './stories';
 import { CVC_PATTERNS, tilesFor, WORDS, wordsFor } from './words';
 import { CHEERS, HALFWAY, L, LAST, letterClip, PRAISE, RETRY, STARTS, storyWord, STREAKS, TICKLES, type Parts } from '../lib/lines';
 import { RANKS, STARS_PER_STICKER } from './fun';
+import { ANIMAL_WORDS, SURPRISES } from '../world/surpriseData';
 import { voiceKey } from '../lib/voiceKey';
 
 export function collectLines() {
@@ -29,6 +30,8 @@ export function collectLines() {
   for (let n = 1; n <= STARS_PER_STICKER; n++) add(L.starsToSticker(n));
   for (const r of RANKS) add(L.rankUp(r.name));
   for (const p of ['sounds', 'words', 'stories', 'den'] as const) add(L.arrive(p));
+  for (const s of SURPRISES) add(L.found(s.a, s.word, s.letter));
+  for (const v of Object.values(ANIMAL_WORDS)) add(L.animal(v.a, v.word, v.letter));
   add(L.buildAlmost(null));
   add(L.buildClose(null));
 

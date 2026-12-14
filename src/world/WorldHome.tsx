@@ -5,7 +5,9 @@ import { sfx } from '../lib/sound';
 import { say } from '../lib/speech';
 import type { ActivitySpec, Assignment, Level, StudentHome } from '../types';
 import { Pic } from '../ui/common';
+import { rain } from '../lib/confetti';
 import { placeById, type PlaceId } from './ground';
+import { ANIMAL_WORDS, SURPRISES, type Surprise } from './surpriseData';
 import { WorldScene, type WorldHandle } from './WorldScene';
 
 const LEVEL_PLACE: Record<Level, PlaceId> = { sounds: 'sounds', words: 'words', stories: 'stories' };
@@ -26,6 +28,42 @@ export default function WorldHome(props: {
   const [bubble, setBubble] = useState(`Hi, ${home.student.name}! Tap a place to play!`);
   const [panel, setPanel] = useState<PlaceId | null>(null);
   const goingFor = useRef<Assignment | null>(null);
+  const foundKey = `llr-found-${home.student.id}`;
+  const [found, setFound] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(foundKey) || '[]'));
+    } catch {
+      return new Set();
+    }
+  });
+
+  const onFind = (s: Surprise) => {
+    world.current?.cheer();
+    setBubble(`${s.letter} is for ${s.word}!`);
+    if (found.has(s.id)) {
+      void say(L.found(s.a, s.word, s.letter).slice(1));
+      return;
+    }
+    const next = new Set(found).add(s.id);
+    setFound(next);
+    localStorage.setItem(foundKey, JSON.stringify([...next]));
+    sfx.sparkle();
+    void say(L.found(s.a, s.word, s.letter)).then(() => {
+      if (next.size === SURPRISES.length) {
+        sfx.fanfare();
+        rain(160);
+        setBubble('You found everything!');
+        void say(L.allFound());
+      }
+    });
+  };
+
+  const onAnimal = (e: string) => {
+    const v = ANIMAL_WORDS[e];
+    if (!v) return;
+    setBubble(`${v.letter} is for ${v.word}!`);
+    void say(L.animal(v.a, v.word, v.letter));
+  };
 
   const missionsAt = (id: PlaceId) => home.assignments.filter((a) => LEVEL_PLACE[a.level] === id);
   const counts = { sounds: missionsAt('sounds').length, words: missionsAt('words').length, stories: missionsAt('stories').length };
@@ -71,8 +109,13 @@ export default function WorldHome(props: {
 
   return (
     <div className="world3d-wrap">
-      <WorldScene ref={world} missions={counts} onArrive={arrive} bubble={bubble} paused={props.paused} />
-      <div className="hud">{props.hud}</div>
+      <WorldScene ref={world} missions={counts} onArrive={arrive} bubble={bubble} paused={props.paused} found={found} onFind={onFind} onAnimal={onAnimal} />
+      <div className="hud">
+        {props.hud}
+        <div className="explorer-chip">
+          <Pic e="🔍" size={24} /> {found.size} of {SURPRISES.length} surprises found
+        </div>
+      </div>
 
       {home.assignments.length > 0 && !panel && (
         <div className="mission-dock">

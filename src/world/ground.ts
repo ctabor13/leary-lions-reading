@@ -1,5 +1,6 @@
 // The shape of Leo's savanna: where the places are, how high the ground is, and the paths between them.
 import * as THREE from 'three';
+import { SURPRISES } from './surpriseData';
 
 export type PlaceId = 'sounds' | 'words' | 'stories' | 'den';
 
@@ -164,6 +165,7 @@ export function isOpen(x: number, z: number, margin = 2.2) {
   if (pathDistance(x, z) < margin) return false;
   // Keep the view clear: nothing tall between the camera and the start.
   if (Math.hypot(x - START[0], z - START[1]) < 8 || (z > START[1] && Math.abs(x) < 13)) return false;
+  for (const s of SURPRISES) if (Math.hypot(x - s.at[0], z - s.at[1]) < 3 + margin * 0.5) return false;
   for (const p of PLACES) if (Math.hypot(x - p.at[0], z - p.at[1]) < 7 + margin) return false;
   return Math.hypot(x, z) < WORLD_RADIUS;
 }

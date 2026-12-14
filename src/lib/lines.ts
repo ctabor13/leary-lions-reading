@@ -134,6 +134,9 @@ export const L = {
   // The 3D world
   worldHello: (): Parts => ['Hi there! Tap the ground to walk, or tap a place to play!'],
   missionsFirst: (): Parts => ["Let's do your missions first! Tap one at the bottom."],
+  found: (a: string, word: string, letter: string): Parts => [`You found ${a} ${word}!`, `${letter} is for ${word}!`],
+  animal: (a: string, word: string, letter: string): Parts => [`${cap(a)} ${word}!`, `${letter} is for ${word}!`],
+  allFound: (): Parts => ['You found every surprise! You are a super explorer!'],
   arrive: (place: 'sounds' | 'words' | 'stories' | 'den'): Parts => [
     {
       sounds: 'Welcome to the watering hole! Let\'s play with sounds!',
