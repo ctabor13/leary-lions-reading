@@ -354,7 +354,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
   if (screen.kind === 'play') {
     const common = { spec: screen.spec, stars, onExit: goHome };
     activity = (
-      <World>
+      <World glass={use3D}>
         {screen.spec.level === 'sounds' && <SoundGame key={playKey} {...common} onFinish={(o) => finish(screen, o)} />}
         {screen.spec.level === 'words' && <WordGame key={playKey} {...common} onFinish={(o) => finish(screen, o)} />}
         {screen.spec.level === 'stories' && (
@@ -415,7 +415,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
             onBook={() => { setBook(true); void say(L.stickerBook()); }}
           />
         </Suspense>
-        {activity && <div className="activity-layer">{activity}</div>}
+        {activity && <div className="activity-layer over3d">{activity}</div>}
         {book && <StickerBook studentId={studentId} stars={stars} onClose={() => { hush(); setBook(false); }} />}
       </>
     );

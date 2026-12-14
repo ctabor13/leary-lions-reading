@@ -223,7 +223,14 @@ function Acacia({ x, y, s, c }: { x: number; y: number; s: number; c: string }) 
 }
 
 /** The illustrated savanna every kid screen sits in. */
-export function World({ children }: { children: ReactNode }) {
+export function World({ children, glass }: { children: ReactNode; glass?: boolean }) {
+  // Over the 3D world, activities sit on frosted glass instead of the drawn savanna.
+  if (glass)
+    return (
+      <div className="world glass-world">
+        <div className="world-inner">{children}</div>
+      </div>
+    );
   return (
     <div className="world">
       <svg className="scene" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden>
