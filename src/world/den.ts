@@ -34,12 +34,19 @@ export const DEN_ITEMS: DenItem[] = [
 
 export const denItem = (id: string) => DEN_ITEMS.find((i) => i.id === id);
 
-/** Spots in the den's front yard, filled in order. */
-export const YARD: [number, number][] = [
-  [-4.6, 2.4], [4.6, 2.4], [-6.4, -0.6], [6.4, -0.6], [-3.4, 5.2], [3.4, 5.2], [-8, 3], [8, 3],
-  [-6.6, -4.6], [6.6, -4.6], [-9.2, -1], [9.2, -1], [-5.2, 7.6], [5.2, 7.6], [-10.4, 5.2], [10.4, 5.2],
-  [-8.6, 8.4], [8.6, 8.4],
+// Spots around the den, in the den's own frame (+z is out of its door), turned to face the camera.
+const YARD_LOCAL: [number, number][] = [
+  [-4.4, 4.6], [4.4, 4.6], [-6.2, 1.6], [6.2, 1.6], [-3.2, 7.6], [3.2, 7.6], [-7.6, 4.8], [7.6, 4.8],
+  [-6.4, -2], [6.4, -2], [-8.8, 0.8], [8.8, 0.8], [-5.6, 9.6], [5.6, 9.6], [-9.6, 6.8], [9.6, 6.8],
+  [-4.4, -4.6], [4.4, -4.6],
 ];
+const DEN_TURN = Math.PI / 4;
+
+/** Spots in the den's yard (world coordinates), filled in order. */
+export const YARD: [number, number][] = YARD_LOCAL.map(([x, z]) => [
+  x * Math.cos(DEN_TURN) + z * Math.sin(DEN_TURN),
+  -x * Math.sin(DEN_TURN) + z * Math.cos(DEN_TURN),
+]);
 
 export interface DenState {
   /** Stars spent so far. */

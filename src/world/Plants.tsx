@@ -65,7 +65,7 @@ function Acacia({ x, z, s, r }: { x: number; z: number; s: number; r: number }) 
 }
 
 /** A big, round-trunked baobab: a landmark tree. */
-function Baobab({ x, z, s = 1 }: { x: number; z: number; s?: number }) {
+export function Baobab({ x, z, s = 1 }: { x: number; z: number; s?: number }) {
   const trunk = useMemo(() => {
     const pts: THREE.Vector2[] = [];
     for (let i = 0; i <= 10; i++) {
@@ -104,6 +104,8 @@ export function Trees() {
       const x = Math.cos(a) * d;
       const z = Math.sin(a) * d;
       if (!isOpen(x, z, 3) || out.some((t) => Math.hypot(t.x - x, t.z - z) < 4.6)) continue;
+      // Tall trees only at the back and the far sides, so nothing hides the village from the camera.
+      if (x + z > -6 && Math.abs(x - z) < 20) continue;
       out.push({ x, z, s: 0.85 + r() * 0.6, r: r() * 6 });
     }
     return out;
@@ -114,8 +116,6 @@ export function Trees() {
       {trees.slice(0, n).map((t, i) => (
         <Acacia key={i} {...t} />
       ))}
-      <Baobab x={-27} z={-14} s={1.1} />
-      <Baobab x={28} z={-18} s={0.9} />
     </group>
   );
 }

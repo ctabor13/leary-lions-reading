@@ -1,15 +1,18 @@
 import { Html, PerformanceMonitor } from '@react-three/drei';
 import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, SMAA, Vignette } from '@react-three/postprocessing';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { forwardRef, Suspense, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, Suspense, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { sfx } from '../lib/sound';
-import { heightAt, isOpen, placeById, PLACES, rand, route, START, WORLD_RADIUS, type PlaceId } from './ground';
+import { clampToIsland, CRANE, heightAt, HUTS, JUNGLE, MUSIC_HUT, placeById, PLACES, route, START, type PlaceId } from './ground';
+import { Sea } from './Sea';
+import { Crane, JungleCorner, MusicHut, NeighborHuts } from './Village';
+import { Villagers } from './Villagers';
 import { Leo3D, type LeoState } from './Leo3D';
 import { Surprises } from './Surprises';
 import type { Surprise } from './surpriseData';
 import { Campfire, Den, WateringHole, Workshop } from './Places';
-import { Clouds, Ground, Mountains, Rocks, Sky, Sprite } from './Scenery';
+import { Clouds, Ground, Rocks, Sky } from './Scenery';
 import { Bushes, Flowers, Grass, Trees } from './Plants';
 import { Birds, Butterflies, Dust } from './Life';
 import { byTier, QualityContext, type Tier } from './quality';
@@ -118,27 +121,29 @@ function LeoController({ ctrl, bubble, leoPos }: { ctrl: React.MutableRefObject<
       group.current.position.copy(pos);
       group.current.rotation.y = heading.current;
     }
-    // The camera: a sweeping fly-in at the start, then it follows Leo from behind and above. A swipe spins it
-    // around Leo; after a few quiet seconds it drifts back to the usual view, so nobody gets lost.
-    intro.current = Math.min(1, intro.current + dt / 4);
+    // The camera looks down on the whole island from the south-east, like a diorama (a long lens keeps it close
+    // to isometric). It sweeps in at the start, glides close to a place while its panel is open, and a swipe turns
+    // the island; after a few quiet seconds it turns back on its own, so nobody gets lost.
+    intro.current = Math.min(1, intro.current + dt / 4.5);
     const ease = 1 - Math.pow(1 - intro.current, 3);
     if (performance.now() - c.lastSwipe > 5000) c.yaw *= Math.exp(-dt * 0.9);
-    const yaw = c.yaw - (1 - ease) * 1.1;
+    const yaw = Math.PI / 4 + c.yaw - (1 - ease) * 1.3;
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
-    let center = pos;
-    let dist = 1;
+    let center = new THREE.Vector3(-1.5, 0, -1.5);
+    let dist = 72;
     if (c.focus) {
       const fp = placeById(c.focus);
-      center = new THREE.Vector3(fp.at[0], heightAt(fp.at[0], fp.at[1]), fp.at[1] + 3);
-      dist = 0.68;
+      // Aim a little in front of the place, so it sits in the top half of the screen, above its panel.
+      center = new THREE.Vector3(fp.at[0] + sin * 3.2, heightAt(fp.at[0], fp.at[1]) + 1.5, fp.at[1] + cos * 3.2);
+      dist = 36;
     }
-    const back = 15.5 * dist * (1 + (1 - ease) * 0.7);
-    const up = 15 * dist * (1 + (1 - ease) * 0.6);
-    const want = new THREE.Vector3(center.x + sin * back, center.y + up, center.z + cos * back);
-    const rate = intro.current < 1 ? 3.5 : 2.4;
+    dist *= 1 + (1 - ease) * 0.9;
+    const pitch = 0.64 + (1 - ease) * 0.25;
+    const want = new THREE.Vector3(center.x + sin * Math.cos(pitch) * dist, center.y + Math.sin(pitch) * dist, center.z + cos * Math.cos(pitch) * dist);
+    const rate = intro.current < 1 ? 3 : 2.2;
     camera.position.lerp(want, 1 - Math.exp(-dt * rate));
-    camLook.current.lerp(new THREE.Vector3(center.x - sin * 3.5, center.y + 0.8, center.z - cos * 3.5), 1 - Math.exp(-dt * 3.5));
+    camLook.current.lerp(center, 1 - Math.exp(-dt * 3));
     camera.lookAt(camLook.current);
     if (marker.current) {
       const m = marker.current;
@@ -158,11 +163,11 @@ function LeoController({ ctrl, bubble, leoPos }: { ctrl: React.MutableRefObject<
   return (
     <>
       <group ref={group}>
-        <group scale={1.35}>
+        <group scale={1.9}>
           <Leo3D state={state} />
         </group>
         {bubble && (
-          <Html position={[0, 4.1, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
+          <Html position={[0, 5.6, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
             <div className="leo-bubble" key={bubble}>{bubble}</div>
           </Html>
         )}
@@ -172,68 +177,6 @@ function LeoController({ ctrl, bubble, leoPos }: { ctrl: React.MutableRefObject<
         <meshBasicMaterial color="#ffffff" transparent opacity={0.85} depthWrite={false} />
       </mesh>
     </>
-  );
-}
-
-const WANDERERS = ['🦒', '🦓', '🐘', '🦏', '🐆', '🐪'];
-
-/** Animals strolling around the savanna. Tap one and it hops. */
-function Animal({ e, seed, onTap }: { e: string; seed: number; onTap?: (e: string) => void }) {
-  const group = useRef<THREE.Group>(null);
-  const r = useMemo(() => rand(seed * 31 + 7), [seed]);
-  const st = useRef({ x: 0, z: 0, tx: 0, tz: 0, wait: 0, hop: 0 });
-  const pick = () => {
-    for (let i = 0; i < 30; i++) {
-      const a = r() * Math.PI * 2;
-      const d = 12 + r() * (WORLD_RADIUS - 14);
-      const x = Math.cos(a) * d;
-      const z = Math.sin(a) * d;
-      if (isOpen(x, z, 1)) return [x, z];
-    }
-    return [0, -28];
-  };
-  useMemo(() => {
-    const [x, z] = pick();
-    const [tx, tz] = pick();
-    Object.assign(st.current, { x, z, tx, tz });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useFrame(({ clock }, dt) => {
-    const s = st.current;
-    if (s.wait > 0) s.wait -= dt;
-    else {
-      const dx = s.tx - s.x;
-      const dz = s.tz - s.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.3) {
-        s.wait = 2 + r() * 5;
-        [s.tx, s.tz] = pick();
-      } else {
-        s.x += (dx / d) * dt * 1.4;
-        s.z += (dz / d) * dt * 1.4;
-      }
-    }
-    if (s.hop > 0) s.hop = Math.max(0, s.hop - dt * 1.6);
-    const bob = s.wait > 0 ? 0 : Math.abs(Math.sin(clock.elapsedTime * 6 + seed)) * 0.12;
-    group.current?.position.set(s.x, heightAt(s.x, s.z) + bob + Math.sin(s.hop * Math.PI) * 1.4, s.z);
-  });
-  return (
-    <group ref={group}>
-      <Sprite
-        e={e}
-        size={2.2}
-        position={[0, 1.1, 0]}
-        onTap={() => {
-          st.current.hop = 1;
-          sfx.boing();
-          onTap?.(e);
-        }}
-      />
-      <mesh rotation-x={-Math.PI / 2} position-y={0.03}>
-        <circleGeometry args={[0.6, 16]} />
-        <meshBasicMaterial color="#7a4a10" transparent opacity={0.18} depthWrite={false} />
-      </mesh>
-    </group>
   );
 }
 
@@ -247,7 +190,8 @@ function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; tier: Tier; 
   return (
     <>
       <Sky />
-      <fog attach="fog" args={['#ffe6bd', 50, 115]} />
+      <fog attach="fog" args={['#cdeaff', 110, 260]} />
+      <Sea />
       <hemisphereLight args={['#cfe6ff', '#e0a85a', 1.1]} />
       <directionalLight
         position={[28, 24, -16]}
@@ -264,12 +208,10 @@ function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; tier: Tier; 
       />
       <Ground
         onTap={(p) => {
-          const d = Math.hypot(p.x, p.z);
-          const k = d > WORLD_RADIUS - 3 ? (WORLD_RADIUS - 3) / d : 1;
-          sendTo(props.ctrl.current, props.leoPos.current, p.x * k, p.z * k, null);
+          const [x, z] = clampToIsland(p.x, p.z);
+          sendTo(props.ctrl.current, props.leoPos.current, x, z, null);
         }}
       />
-      <Mountains />
       <Clouds />
       <Trees />
       <Bushes />
@@ -283,10 +225,16 @@ function Scene(props: Props & { ctrl: React.MutableRefObject<Ctrl>; tier: Tier; 
       <Workshop missions={props.missions.words ?? 0} onPick={pick} />
       <Campfire missions={props.missions.stories ?? 0} onPick={pick} />
       <Den onPick={pick} />
+      <JungleCorner at={JUNGLE} />
+      <NeighborHuts spots={HUTS} />
+      <group position={[MUSIC_HUT[0], heightAt(...MUSIC_HUT), MUSIC_HUT[1]]} rotation-y={Math.atan2(START[0] - MUSIC_HUT[0], START[1] - MUSIC_HUT[1])}>
+        <MusicHut />
+      </group>
+      <group position={[CRANE[0], heightAt(...CRANE), CRANE[1]]}>
+        <Crane />
+      </group>
       <Surprises found={props.found ?? new Set()} onFind={props.onFind ?? (() => {})} />
-      {WANDERERS.map((e, i) => (
-        <Animal key={e} e={e} seed={i + 1} onTap={props.onAnimal} />
-      ))}
+      <Villagers />
       <LeoController ctrl={props.ctrl} bubble={props.bubble} leoPos={props.leoPos} />
       {props.children}
     </>
@@ -337,7 +285,7 @@ export const WorldScene = forwardRef<WorldHandle, Props>(function WorldScene(pro
         shadows={tier !== 'low'}
         dpr={byTier(tier, Math.min(1.6, devicePixelRatio), 1.1, 0.8)}
         frameloop={props.paused ? 'never' : 'always'}
-        camera={{ fov: 48, near: 0.5, far: 400, position: [START[0] - 22, 26, START[1] + 22] }}
+        camera={{ fov: 30, near: 1, far: 600, position: [START[0] + 20, 90, START[1] + 140] }}
         gl={{ antialias: tier !== 'high', powerPreference: 'high-performance', stencil: false }}
       >
         <PerformanceMonitor

@@ -15,66 +15,93 @@ export interface Place {
   color: string;
 }
 
+// Lion Village sits on an island. The camera looks from the south-east (+x, +z), so "back" is toward -x, -z:
+// tall things (the Story Tree, the jungle) go at the back, low things (the pond) at the front.
 export const PLACES: Place[] = [
-  { id: 'sounds', name: 'Watering Hole', at: [-18, 4], door: [-12.4, 6.2], icon: '👂', color: '#ff7a59' },
-  { id: 'words', name: 'Jungle Workshop', at: [18, 3], door: [12.6, 6], icon: '🧱', color: '#8f6bff' },
-  { id: 'stories', name: 'Campfire', at: [0, -22], door: [0, -17.4], icon: '📖', color: '#2ec4b6' },
-  { id: 'den', name: "Leo's Den", at: [0, -3], door: [0, 2.2], icon: '🏡', color: '#ffb627' },
+  { id: 'sounds', name: 'Sound Pond', at: [-6, 12], door: [-1.4, 8.4], icon: '👂', color: '#ff7a59' },
+  { id: 'words', name: 'Word Workshop', at: [12, -6], door: [8.6, -1.6], icon: '🧱', color: '#8f6bff' },
+  { id: 'stories', name: 'Story Tree', at: [-10, -10], door: [-5.6, -5.6], icon: '📖', color: '#2ec4b6' },
+  { id: 'den', name: "Leo's Den", at: [0, 0], door: [3, 3], icon: '🏡', color: '#ffb627' },
 ];
 
+/** The jungle corner, at the back right. */
+export const JUNGLE: [number, number] = [8, -16];
+
 /** Where Leo starts, in front of his den. */
-export const START: [number, number] = [0, 6];
+export const START: [number, number] = [4.6, 4.6];
+
+/** Where Leo's neighbors live: x, z, and which way the door faces (toward the village). */
+export const HUTS: [number, number, number][] = [[-19, 6], [21, -3], [-6.5, -21]].map(([x, z]) => [x, z, Math.atan2(START[0] - x, START[1] - z)]);
+/** The music hut by the pond and the workshop crane. */
+export const MUSIC_HUT: [number, number] = [-10.2, 6.8];
+export const CRANE: [number, number] = [15.6, -10.4];
+const BUILT: [number, number, number][] = [...HUTS.map(([x, z]) => [x, z, 3] as [number, number, number]), [...MUSIC_HUT, 3], [...CRANE, 2]];
 
 /** Things Leo walks around rather than through. */
 export const OBSTACLES: [number, number, number][] = [
-  [0, -3.6, 4.4], // the den
-  [-18, 4, 5.6], // the pond
-  [18.6, 2.4, 3.6], // the workshop
-  [0, -22, 2.2], // the fire
+  [-0.4, -0.4, 3.8], // the den
+  [-6.6, 12.6, 5.6], // the pond
+  [12.8, -6.8, 3.4], // the workshop
+  [-13.1, -13.1, 2.8], // the Story Tree's trunk
+  [-10, -10, 2], // the campfire
 ];
 
 /** The sandy paths, as lines through these points. */
 export const PATHS: [number, number][][] = [
-  [START, [-12.4, 6.2]],
-  [START, [12.6, 6]],
-  [START, [6.2, 1], [6.2, -9], [0, -17.4]],
+  [START, [-1.4, 8.4]],
+  [START, [8.6, -1.6]],
+  [START, [5, -4.4], [-1.5, -7.5], [-5.6, -5.6]],
+  [[8.6, -1.6], [10, -9], [8, -15]],
 ];
 
 export const placeById = (id: PlaceId) => PLACES.find((p) => p.id === id)!;
 
-export const WORLD_RADIUS = 36;
+/** Roughly how far the island's grassy middle reaches (used to scatter things; isOpen checks exactly). */
+export const WORLD_RADIUS = 23;
 
-const flatSpots: [number, number, number][] = PLACES.map((p) => [p.at[0], p.at[1], 8]);
+/** The island's edge, by angle: a wavy coastline. */
+export function islandR(theta: number) {
+  return 24.5 + 2 * Math.sin(3 * theta + 0.7) + 1.3 * Math.sin(5 * theta + 2.1) + 0.8 * Math.sin(7 * theta);
+}
+
+/** How far inside the coastline a point is (negative out at sea). */
+export function shoreDistance(x: number, z: number) {
+  return islandR(Math.atan2(z, x)) - Math.hypot(x, z);
+}
+
+const flatSpots: [number, number, number][] = [...PLACES.map((p) => [p.at[0], p.at[1], 7] as [number, number, number]), [START[0], START[1], 5]];
 
 function smooth(t: number) {
   return t * t * (3 - 2 * t);
 }
 
-/** Gentle rolling hills, flattened around each place and near the middle where Leo walks. */
+/** Gentle hills in the middle, a sandy beach sloping down to the sea at the edge. */
 export function heightAt(x: number, z: number): number {
-  let h = Math.sin(x * 0.17) * Math.cos(z * 0.13) * 0.9 + Math.sin(x * 0.07 + z * 0.11) * 0.8 + Math.cos(z * 0.21 - x * 0.05) * 0.35;
+  let h = (Math.sin(x * 0.23) * Math.cos(z * 0.19) * 0.55 + Math.sin(x * 0.11 + z * 0.15) * 0.45 + 0.35) * 0.9;
   let flat = 0;
   for (const [fx, fz, r] of flatSpots) {
     const d = Math.hypot(x - fx, z - fz);
     flat = Math.max(flat, 1 - smooth(Math.min(1, Math.max(0, (d - r * 0.55) / (r * 0.6)))));
   }
-  const dc = Math.hypot(x, z);
-  flat = Math.max(flat, 1 - smooth(Math.min(1, Math.max(0, (Math.hypot(x - START[0], z - START[1]) - 9) / 8))));
-  h *= 1 - flat * 0.92;
-  // The land rises toward the edge, like a bowl of hills.
-  const edge = Math.max(0, dc - WORLD_RADIUS + 6);
-  h += edge * edge * 0.06;
+  h = h * (1 - flat * 0.85) + 0.15 * flat;
+  const sd = shoreDistance(x, z);
+  if (sd < 3.2) {
+    // the beach: slope from the grass down to just under the water
+    const t = smooth(Math.max(0, Math.min(1, sd / 3.2)));
+    h = h * t + -0.35 * (1 - t);
+  }
+  if (sd < 0) h = -0.35 + sd * 0.9; // the sea floor drops away
   return h;
 }
 
-/** Distance from (x, z) to the nearest path (the paths join the den to each place). */
+/** Distance from (x, z) to the nearest path. */
 export function pathDistance(x: number, z: number) {
   let best = Infinity;
   for (const path of PATHS) for (let i = 1; i < path.length; i++) best = Math.min(best, segDist(x, z, path[i - 1][0], path[i - 1][1], path[i][0], path[i][1]));
   return best;
 }
 
-/** Points for Leo to walk through to get from a to b without going through the den, pond, workshop or fire. */
+/** Points for Leo to walk through to get from a to b without going through the den, pond, workshop or tree. */
 export function route(ax: number, az: number, bx: number, bz: number): [number, number][] {
   const out: [number, number][] = [];
   let cx = ax;
@@ -83,7 +110,6 @@ export function route(ax: number, az: number, bx: number, bz: number): [number, 
     let hit: [number, number, number] | null = null;
     let hitT = Infinity;
     for (const o of OBSTACLES) {
-      // Ignore an obstacle if the walk starts or ends inside it (going to the door of a place).
       if (Math.hypot(bx - o[0], bz - o[1]) < o[2] || Math.hypot(cx - o[0], cz - o[1]) < o[2]) continue;
       const dx = bx - cx;
       const dz = bz - cz;
@@ -95,7 +121,6 @@ export function route(ax: number, az: number, bx: number, bz: number): [number, 
       }
     }
     if (!hit) break;
-    // Step around the obstacle on the side nearer the straight line.
     const dx = bx - cx;
     const dz = bz - cz;
     const len = Math.hypot(dx, dz);
@@ -114,6 +139,15 @@ export function route(ax: number, az: number, bx: number, bz: number): [number, 
   return out;
 }
 
+/** Keep a walk target on the island (not out at sea). */
+export function clampToIsland(x: number, z: number): [number, number] {
+  const sd = shoreDistance(x, z);
+  if (sd >= 2.5) return [x, z];
+  const r = Math.hypot(x, z) || 1;
+  const k = (r + sd - 2.5) / r;
+  return [x * k, z * k];
+}
+
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
   const dx = bx - ax;
   const dz = bz - az;
@@ -121,34 +155,53 @@ function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz:
   return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
 }
 
-/** A low-poly ground mesh with colors: golden grass, darker patches, sandy paths. */
+/** The island's ground: a round mesh out to just past the coastline, colored grass, darker patches, paths and beach. */
 export function makeGround() {
-  const size = 200;
-  const seg = 120;
-  const geo = new THREE.PlaneGeometry(size, size, seg, seg);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const colors: number[] = [];
-  const grass = new THREE.Color('#e3b85a');
-  const grass2 = new THREE.Color('#c9a043');
-  const green = new THREE.Color('#a9b552');
-  const sand = new THREE.Color('#f3d9a0');
+  const rings = 56;
+  const segs = 180;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const grass = new THREE.Color('#9cc45a');
+  const grass2 = new THREE.Color('#c8c25c');
+  const dry = new THREE.Color('#e2c46a');
+  const path = new THREE.Color('#f2dca6');
+  const sand = new THREE.Color('#f7e3b0');
+  const wet = new THREE.Color('#d9c08a');
   const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    pos.setY(i, heightAt(x, z));
-    const n = Math.sin(x * 0.5) * Math.cos(z * 0.43) + Math.sin(x * 1.3 + z * 0.7) * 0.4;
-    c.copy(grass).lerp(grass2, Math.max(0, n) * 0.6);
-    if (Math.sin(x * 0.11 - z * 0.09) > 0.55) c.lerp(green, 0.45);
+  const vert = (ri: number, si: number) => {
+    const th = (si / segs) * Math.PI * 2;
+    const frac = (ri / rings) * 1.12;
+    const r = islandR(th) * frac;
+    const x = Math.cos(th) * r;
+    const z = Math.sin(th) * r;
+    const y = heightAt(x, z);
+    const sd = shoreDistance(x, z);
+    const n = Math.sin(x * 0.45) * Math.cos(z * 0.38) + Math.sin(x * 1.1 + z * 0.6) * 0.4;
+    c.copy(grass).lerp(grass2, Math.max(0, n) * 0.7);
+    if (Math.sin(x * 0.13 - z * 0.1) > 0.45) c.lerp(dry, 0.55);
     const pd = pathDistance(x, z);
-    if (pd < 1.7) c.lerp(sand, 1 - pd / 1.7);
-    colors.push(c.r, c.g, c.b);
+    if (pd < 1.5) c.lerp(path, 1 - pd / 1.5);
+    if (sd < 3.4) c.lerp(sand, Math.min(1, (3.4 - sd) / 1.4));
+    if (sd < 0.6) c.lerp(wet, Math.min(1, (0.6 - sd) / 1.2));
+    return [x, y, z, c.r, c.g, c.b];
+  };
+  for (let ri = 0; ri < rings; ri++) {
+    for (let si = 0; si < segs; si++) {
+      const a = vert(ri, si);
+      const b = vert(ri + 1, si);
+      const cc = vert(ri + 1, si + 1);
+      const d = vert(ri, si + 1);
+      for (const v of ri === 0 ? [a, cc, b] : [a, cc, b, a, d, cc]) {
+        pos.push(v[0], v[1], v[2]);
+        col.push(v[3], v[4], v[5]);
+      }
+    }
   }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const flat = geo.toNonIndexed();
-  flat.computeVertexNormals();
-  return flat;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** A small, fixed pseudo-random sequence, so the trees and rocks land in the same places every time. */
@@ -160,12 +213,15 @@ export function rand(seed: number) {
   };
 }
 
-/** True if a spot is clear of places and paths (for scattering trees and rocks). */
+/** True if a spot is clear of places, paths and the beach (for scattering trees, rocks and grass). */
 export function isOpen(x: number, z: number, margin = 2.2) {
+  if (shoreDistance(x, z) < 3.6 + margin * 0.3) return false;
   if (pathDistance(x, z) < margin) return false;
-  // Keep the view clear: nothing tall between the camera and the start.
-  if (Math.hypot(x - START[0], z - START[1]) < 8 || (z > START[1] && Math.abs(x) < 13)) return false;
+  // Keep the front of the island clear, so nothing tall stands between the camera and the village.
+  if (Math.hypot(x - START[0], z - START[1]) < 5) return false;
   for (const s of SURPRISES) if (Math.hypot(x - s.at[0], z - s.at[1]) < 3 + margin * 0.5) return false;
-  for (const p of PLACES) if (Math.hypot(x - p.at[0], z - p.at[1]) < 7 + margin) return false;
-  return Math.hypot(x, z) < WORLD_RADIUS;
+  for (const p of PLACES) if (Math.hypot(x - p.at[0], z - p.at[1]) < 6.5 + margin) return false;
+  if (Math.hypot(x - JUNGLE[0], z - JUNGLE[1]) < 7) return false; // the jungle corner has its own trees
+  for (const [bx, bz, r] of BUILT) if (Math.hypot(x - bx, z - bz) < r + margin) return false;
+  return true;
 }

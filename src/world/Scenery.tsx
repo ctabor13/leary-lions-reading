@@ -15,9 +15,9 @@ export function Sky() {
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
-          top: { value: new THREE.Color('#7cc6ff') },
-          mid: { value: new THREE.Color('#bfe3ff') },
-          bottom: { value: new THREE.Color('#ffe2b0') },
+          top: { value: new THREE.Color('#5fb8ff') },
+          mid: { value: new THREE.Color('#aee0ff') },
+          bottom: { value: new THREE.Color('#e9f7ff') },
           sunDir: { value: new THREE.Vector3(0.7, 0.32, -0.4).normalize() },
         },
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,

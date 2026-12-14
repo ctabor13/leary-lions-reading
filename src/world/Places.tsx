@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { Pic } from '../ui/common';
 import { heightAt, placeById, type PlaceId } from './ground';
 import { Sprite } from './Scenery';
+import { Baobab } from './Plants';
+import { LeoHouse, Treehouse } from './Village';
 import { Water, Waterfall, LilyPads } from './Water';
 import { Fireflies, Smoke } from './Life';
 import { worldSay } from './events';
@@ -23,7 +25,7 @@ const leaf = flat('#5fa04a');
 const leaf2 = flat('#7cbf52');
 
 /** A place in the world: tap it and Leo walks there. Shows its name, and a bouncing star when a mission waits. */
-function PlaceShell(props: { id: PlaceId; label: string; missions: number; onPick: (id: PlaceId) => void; children: ReactNode; labelY?: number }) {
+function PlaceShell(props: { id: PlaceId; label: string; missions: number; onPick: (id: PlaceId) => void; children: ReactNode; labelY?: number; turn?: number }) {
   const p = placeById(props.id);
   const star = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -41,7 +43,7 @@ function PlaceShell(props: { id: PlaceId; label: string; missions: number; onPic
         props.onPick(props.id);
       }}
     >
-      {props.children}
+      <group rotation-y={props.turn ?? 0}>{props.children}</group>
       <Html position={[0, props.labelY ?? 5, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
         <div className="place-label" style={{ ['--c' as string]: p.color }}>
           <Pic e={p.icon} size={30} />
@@ -160,7 +162,7 @@ export function WateringHole({ missions, onPick }: { missions: number; onPick: (
     [],
   );
   return (
-    <PlaceShell id="sounds" label="Watering Hole" missions={missions} onPick={onPick} labelY={4.2}>
+    <PlaceShell id="sounds" label="Sound Pond" missions={missions} onPick={onPick} labelY={4.4} turn={Math.PI * 0.85}>
       <Water radius={4.4} scaleX={1.25} />
       <LilyPads pads={[[-1.4, 1.2, 1], [2.6, -1.6, 0.8], [-3.2, -0.8, 0.9], [0.8, 2.4, 0.7]]} />
       {/* rocks with a little waterfall at the back of the pond */}
@@ -275,7 +277,7 @@ function Palm({ position, s = 1 }: { position: [number, number, number]; s?: num
 
 export function Workshop({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
   return (
-    <PlaceShell id="words" label="Jungle Workshop" missions={missions} onPick={onPick} labelY={5.4}>
+    <PlaceShell id="words" label="Word Workshop" missions={missions} onPick={onPick} labelY={5.6} turn={-0.61 + 0.85}>
       <group rotation-y={-0.85}>
         <mesh position={[0, 1.3, 0]} material={wood} castShadow receiveShadow>
           <boxGeometry args={[4.2, 2.6, 3.2]} />
@@ -380,7 +382,13 @@ function Fire() {
 
 export function Campfire({ missions, onPick }: { missions: number; onPick: (id: PlaceId) => void }) {
   return (
-    <PlaceShell id="stories" label="Campfire Stories" missions={missions} onPick={onPick} labelY={4.4}>
+    <PlaceShell id="stories" label="Story Tree" missions={missions} onPick={onPick} labelY={10.5} turn={Math.PI / 4}>
+      <group position={[0, 0, -4.4]}>
+        <Baobab x={0} z={0} s={1.35} />
+        <group scale={1.35}>
+          <Treehouse />
+        </group>
+      </group>
       <mesh rotation-x={-Math.PI / 2} position-y={0.04}>
         <circleGeometry args={[1.3, 20]} />
         <meshStandardMaterial color="#8c7a68" />
@@ -405,7 +413,7 @@ export function Campfire({ missions, onPick }: { missions: number; onPick: (id: 
         );
       })}
       {/* a big storybook on a stand */}
-      <group position={[0, 0, -3.4]}>
+      <group position={[2.9, 0, -1.8]} rotation-y={-0.6}>
         <mesh position={[0, 0.6, 0]} material={woodDark} castShadow>
           <boxGeometry args={[0.25, 1.2, 0.25]} />
         </mesh>
@@ -416,36 +424,18 @@ export function Campfire({ missions, onPick }: { missions: number; onPick: (id: 
           <boxGeometry args={[1.45, 0.06, 0.95]} />
         </mesh>
       </group>
-      <Sprite e="📖" size={1.2} position={[0, 3.2, -3.4]} />
-      <Sprite e="🦉" size={1.3} position={[3.6, 1.3, -1.6]} />
+      <Sprite e="📖" size={1.2} position={[2.9, 2.6, -1.8]} />
+      <Sprite e="🦉" size={1.4} position={[1, 7.9, -3.4]} />
     </PlaceShell>
   );
 }
 
 export function Den({ onPick, children }: { onPick: (id: PlaceId) => void; children?: ReactNode }) {
   return (
-    <PlaceShell id="den" label="Leo's Den" missions={0} onPick={onPick} labelY={4.4}>
-      {/* a big rocky hill with a cozy doorway */}
-      <mesh position={[0, 1.2, -1.4]} scale={[3.6, 2.7, 2.9]} material={stone} castShadow receiveShadow>
-        <dodecahedronGeometry args={[1, 1]} />
-      </mesh>
-      <mesh position={[-3.1, 0.7, -0.6]} scale={[1.5, 1.3, 1.4]} material={stone2} castShadow>
-        <dodecahedronGeometry args={[1, 0]} />
-      </mesh>
-      <mesh position={[3, 0.6, -0.4]} scale={[1.4, 1.2, 1.3]} material={stone2} castShadow>
-        <dodecahedronGeometry args={[1, 0]} />
-      </mesh>
-      <mesh position={[0, 0.02, 1.25]} rotation-x={-0.12}>
-        <circleGeometry args={[1.25, 24, 0, Math.PI]} />
-        <meshBasicMaterial color="#3a2212" />
-      </mesh>
-      <mesh position={[0, 0.04, 2.3]} rotation-x={-Math.PI / 2} scale={[1.4, 1, 1]}>
-        <circleGeometry args={[1.3, 28]} />
-        <meshStandardMaterial color="#e0565b" />
-      </mesh>
-      <pointLight position={[0, 1.2, 2.4]} color="#ffcf7a" intensity={4} distance={5} />
+    <PlaceShell id="den" label="Leo's Den" missions={0} onPick={onPick} labelY={4.6} turn={Math.PI / 4}>
+      <LeoHouse />
       {[-1.9, 1.9].map((x) => (
-        <group key={x} position={[x, 0, 2.2]}>
+        <group key={x} position={[x * 1.15, 0, 3.6]}>
           <mesh position-y={0.8} material={woodDark}>
             <cylinderGeometry args={[0.06, 0.08, 1.6, 6]} />
           </mesh>

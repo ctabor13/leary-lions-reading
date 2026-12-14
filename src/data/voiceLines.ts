@@ -6,6 +6,7 @@ import { CHEERS, HALFWAY, L, LAST, letterClip, PRAISE, RETRY, STARTS, storyWord,
 import { RANKS, STARS_PER_STICKER } from './fun';
 import { ANIMAL_WORDS, SURPRISES } from '../world/surpriseData';
 import { DEN_ITEMS } from '../world/den';
+import { NEIGHBORS, neighborLine } from '../world/neighbors';
 import { voiceKey } from '../lib/voiceKey';
 
 export function collectLines() {
@@ -34,6 +35,7 @@ export function collectLines() {
   for (const s of SURPRISES) add(L.found(s.a, s.word, s.letter));
   for (const it of DEN_ITEMS) add(L.bought(it.a, it.name));
   add(L.worldBits());
+  for (const n of NEIGHBORS) add(neighborLine(n));
   for (const v of Object.values(ANIMAL_WORDS)) add(L.animal(v.a, v.word, v.letter));
   add(L.buildAlmost(null));
   add(L.buildClose(null));
