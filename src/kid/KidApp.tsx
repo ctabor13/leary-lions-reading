@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { APP_NAME } from '../config';
 import { SOUND_SKILLS, soundSkill } from '../data/phonics';
 import { patternInfo, PATTERNS, picFor } from '../data/words';
@@ -18,6 +18,24 @@ import { StoryGame } from './StoryGame';
 import { WordGame } from './WordGame';
 
 const SESSION = 'llr-kid';
+
+// The 3D world loads separately, so the rest of the game starts fast.
+const WorldHome = lazy(() => import('../world/WorldHome'));
+
+/** Whether this device can draw the 3D world (the 2D home is used if not, or with ?flat=1). */
+function canDraw3D() {
+  // ?flat=1 switches this device to the 2D home (for a slow Chromebook) and remembers it; ?flat=0 undoes it.
+  const flat = new URLSearchParams(location.search).get('flat');
+  if (flat === '1') localStorage.setItem('llr-flat', '1');
+  if (flat === '0') localStorage.removeItem('llr-flat');
+  if (localStorage.getItem('llr-flat') === '1') return false;
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
 
 interface Saved {
   classId: string;
@@ -245,6 +263,7 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
   const [extraStars, setExtraStars] = useState(0);
   const [playKey, setPlayKey] = useState(0);
   const [book, setBook] = useState(false);
+  const [use3D] = useState(canDraw3D);
 
   const load = useCallback(() => {
     api.home(classId, studentId).then(
@@ -325,9 +344,16 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
     setEnd({ outcome, screen: s });
   };
 
+  const rank = rankFor(stars);
+  const play = (spec: ActivitySpec, assignment?: Assignment) => {
+    unlockAudio();
+    setScreen({ kind: 'play', spec, assignment, label: assignment?.title ?? specLabel(spec) });
+  };
+
+  let activity: React.ReactNode = null;
   if (screen.kind === 'play') {
     const common = { spec: screen.spec, stars, onExit: goHome };
-    return (
+    activity = (
       <World>
         {screen.spec.level === 'sounds' && <SoundGame key={playKey} {...common} onFinish={(o) => finish(screen, o)} />}
         {screen.spec.level === 'words' && <WordGame key={playKey} {...common} onFinish={(o) => finish(screen, o)} />}
@@ -349,36 +375,60 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
         )}
       </World>
     );
+    if (!use3D) return activity;
   }
 
-  const rank = rankFor(stars);
-  const play = (spec: ActivitySpec, assignment?: Assignment) => {
-    unlockAudio();
-    setScreen({ kind: 'play', spec, assignment, label: assignment?.title ?? specLabel(spec) });
-  };
+  const hud = (
+    <div className="topbar">
+      <Avatar pic={home.student.avatar} />
+      <div>
+        <div style={{ fontSize: 28, fontWeight: 700, fontFamily: 'var(--read)' }}>{home.student.name}</div>
+        <div className="rank">
+          <Pic e={rank.pic} size={22} /> {rank.name}
+          {rank.next && (
+            <span className="rank-bar" title={`${rank.next.at - stars} stars to ${rank.next.name}`}>
+              <div style={{ width: `${rank.pct * 100}%` }} />
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="spacer" />
+      <Btn color="grape" icon="📒" onClick={() => { setBook(true); void say(L.stickerBook()); }} aria-label="My stickers" style={{ fontSize: 20, padding: '8px 16px' }}>
+        {stickerCount(stars)}
+      </Btn>
+      <StarCount stars={stars} />
+      <Btn color="white" round small icon="👋" onClick={() => { hush(); onSignOut(); }} aria-label="Not me" />
+    </div>
+  );
+
+  if (use3D) {
+    return (
+      <>
+        <Suspense fallback={<World><div className="center-col"><Loading text="Building the savanna…" /></div></World>}>
+          <WorldHome
+            home={home}
+            paused={screen.kind === 'play' || book}
+            hud={hud}
+            onPlay={play}
+            renderHub={(level, close) => <Hub level={level} onBack={close} onPlay={play} embedded />}
+            renderDen={() => (
+              <div className="dock-row" style={{ justifyContent: 'flex-start' }}>
+                <button className="big-go" onClick={() => { sfx.tap(); setBook(true); void say(L.stickerBook()); }}>
+                  <Pic e="📒" size={44} /> My Sticker Book
+                </button>
+              </div>
+            )}
+          />
+        </Suspense>
+        {activity && <div className="activity-layer">{activity}</div>}
+        {book && <StickerBook studentId={studentId} stars={stars} onClose={() => { hush(); setBook(false); }} />}
+      </>
+    );
+  }
 
   return (
     <World>
-      <div className="topbar">
-        <Avatar pic={home.student.avatar} />
-        <div>
-          <div style={{ fontSize: 28, fontWeight: 700, fontFamily: 'var(--read)' }}>{home.student.name}</div>
-          <div className="rank">
-            <Pic e={rank.pic} size={22} /> {rank.name}
-            {rank.next && (
-              <span className="rank-bar" title={`${rank.next.at - stars} stars to ${rank.next.name}`}>
-                <div style={{ width: `${rank.pct * 100}%` }} />
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="spacer" />
-        <Btn color="grape" icon="📒" onClick={() => { setBook(true); void say(L.stickerBook()); }} aria-label="My stickers" style={{ fontSize: 20, padding: '8px 16px' }}>
-          {stickerCount(stars)}
-        </Btn>
-        <StarCount stars={stars} />
-        <Btn color="white" round small icon="👋" onClick={() => { hush(); onSignOut(); }} aria-label="Not me" />
-      </div>
+      {hud}
 
       {screen.kind === 'home' && (
         <div className="center-col" style={{ justifyContent: 'flex-start', gap: 22 }}>
@@ -445,21 +495,24 @@ function Home({ classId, studentId, onSignOut, onBadClass }: { classId: string; 
   );
 }
 
-function Hub({ level, onBack, onPlay }: { level: Level; onBack: () => void; onPlay: (s: ActivitySpec) => void }) {
+function Hub({ level, onBack, onPlay, embedded }: { level: Level; onBack: () => void; onPlay: (s: ActivitySpec) => void; embedded?: boolean }) {
   const lv = LEVELS.find((l) => l.id === level)!;
   useEffect(() => {
+    if (embedded) return;
     const t = setTimeout(() => void say(level === 'sounds' ? L.pickSoundGame() : L.pickWordKind()), 300);
     return () => clearTimeout(t);
-  }, [level]);
+  }, [level, embedded]);
 
   return (
-    <div className="center-col" style={{ justifyContent: 'flex-start' }}>
-      <div className="row" style={{ alignItems: 'center' }}>
-        <Btn color="white" round small icon="⬅️" onClick={onBack} aria-label="Back" />
-        <div className="section-title">
-          <Pic e={lv.icon} size={40} /> {lv.name}
+    <div className={embedded ? '' : 'center-col'} style={{ justifyContent: 'flex-start' }}>
+      {!embedded && (
+        <div className="row" style={{ alignItems: 'center' }}>
+          <Btn color="white" round small icon="⬅️" onClick={onBack} aria-label="Back" />
+          <div className="section-title">
+            <Pic e={lv.icon} size={40} /> {lv.name}
+          </div>
         </div>
-      </div>
+      )}
       <div className="missions">
         {level === 'sounds' &&
           SOUND_SKILLS.map((s, i) => (

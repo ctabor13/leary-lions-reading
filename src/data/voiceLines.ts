@@ -28,6 +28,7 @@ export function collectLines() {
   for (const pool of [PRAISE, RETRY, STARTS, HALFWAY, LAST, TICKLES, Object.values(STREAKS)]) for (const t of pool) add(t);
   for (let n = 1; n <= STARS_PER_STICKER; n++) add(L.starsToSticker(n));
   for (const r of RANKS) add(L.rankUp(r.name));
+  for (const p of ['sounds', 'words', 'stories', 'den'] as const) add(L.arrive(p));
   add(L.buildAlmost(null));
   add(L.buildClose(null));
 

@@ -130,6 +130,18 @@ export const L = {
   starsToSticker: (n: number): Parts => [n === 1 ? 'Just one more star until your next sticker!' : `${n} more stars until your next sticker!`],
   rankUp: (rank: string): Parts => [`Hooray! You are a ${rank} now!`],
   stickerBook: (): Parts => ['Here is your sticker book!'],
+
+  // The 3D world
+  worldHello: (): Parts => ['Hi there! Tap the ground to walk, or tap a place to play!'],
+  missionsFirst: (): Parts => ["Let's do your missions first! Tap one at the bottom."],
+  arrive: (place: 'sounds' | 'words' | 'stories' | 'den'): Parts => [
+    {
+      sounds: 'Welcome to the watering hole! Let\'s play with sounds!',
+      words: 'Welcome to the jungle workshop! Let\'s build some words!',
+      stories: 'Welcome to the campfire! Let\'s build a story!',
+      den: 'Welcome home to my den!',
+    }[place],
+  ],
   storyWrong: (answer: string): Parts => ['Not quite. The answer is:', answer.replace(/^"|"$/g, '')],
 };
 
