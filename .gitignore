@@ -5,3 +5,4 @@ dist
 *.tsbuildinfo
 voice-lines.json
 art-map.json
+__pycache__
