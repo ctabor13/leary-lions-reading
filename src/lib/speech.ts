@@ -68,7 +68,7 @@ function playBuffer(buf: AudioBuffer, onStart?: () => void): Promise<void> {
   if (!ctx) return Promise.resolve();
   if (!voiceGain) {
     voiceGain = ctx.createGain();
-    voiceGain.gain.value = 1.15;
+    voiceGain.gain.value = 1;
     voiceGain.connect(ctx.destination);
   }
   return new Promise((resolve) => {

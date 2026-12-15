@@ -5,24 +5,75 @@ import * as THREE from 'three';
 import { sfx } from '../lib/sound';
 import { heightAt, pathDistance, rand } from './ground';
 import { byTier, useTier } from './quality';
+import { toonGradient } from './Leo3D';
 
+/** A rounded wing, lying flat and reaching out to the side (+x) from where it joins the body. */
 const wingGeo = (() => {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.18, 0, 0, -0.18, 0.75, 0, 0], 3));
-  g.computeVertexNormals();
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -0.22);
+  sh.bezierCurveTo(0.35, -0.3, 0.8, -0.2, 0.95, 0.02);
+  sh.bezierCurveTo(0.8, 0.12, 0.55, 0.2, 0.42, 0.16);
+  sh.bezierCurveTo(0.3, 0.26, 0.1, 0.26, 0, 0.2);
+  sh.closePath();
+  const g = new THREE.ShapeGeometry(sh, 8);
+  g.rotateX(-Math.PI / 2);
   return g;
 })();
 
-/** A flock of birds circling high over the savanna. Tap one and they all scatter, chirping. */
+const BIRD_COLORS = [
+  ['#3a86ff', '#e3efff', '#2559c4'],
+  ['#ff5a5f', '#ffe6dc', '#c93d42'],
+  ['#ffc93c', '#fff6d0', '#e09a12'],
+  ['#2ec4b6', '#e0fbf6', '#1a8f85'],
+];
+
+/** A little cartoon songbird: round body and head, a pale belly, eyes, an orange beak, a tail and two wings. Its
+ * front is +z. */
+function Bird({ colors }: { colors: string[] }) {
+  const m = useMemo(() => {
+    const toon = (c: string, extra: Partial<THREE.MeshToonMaterialParameters> = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonGradient(), ...extra });
+    return { body: toon(colors[0]), belly: toon(colors[1]), wing: toon(colors[2], { side: THREE.DoubleSide }), beak: toon('#ff9a1f'), eye: new THREE.MeshBasicMaterial({ color: '#1d1209' }) };
+  }, [colors]);
+  return (
+    <>
+      <mesh material={m.body} scale={[0.34, 0.32, 0.5]}>
+        <sphereGeometry args={[1, 14, 10]} />
+      </mesh>
+      <mesh material={m.belly} position={[0, -0.1, 0.12]} scale={[0.26, 0.22, 0.36]}>
+        <sphereGeometry args={[1, 12, 8]} />
+      </mesh>
+      <mesh material={m.body} position={[0, 0.16, 0.42]}>
+        <sphereGeometry args={[0.24, 14, 10]} />
+      </mesh>
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} material={m.eye} position={[sx * 0.11, 0.22, 0.6]}>
+          <sphereGeometry args={[0.04, 8, 6]} />
+        </mesh>
+      ))}
+      <mesh material={m.beak} position={[0, 0.13, 0.7]} rotation-x={Math.PI / 2}>
+        <coneGeometry args={[0.07, 0.2, 6]} />
+      </mesh>
+      <mesh material={m.body} position={[0, 0.06, -0.55]} rotation-x={-Math.PI / 2 - 0.25} scale={[1.5, 1, 0.35]}>
+        <coneGeometry args={[0.16, 0.42, 6]} />
+      </mesh>
+      <group name="wl" position={[0.22, 0.1, 0.05]}>
+        <mesh geometry={wingGeo} material={m.wing} />
+      </group>
+      <group name="wr" position={[-0.22, 0.1, 0.05]} scale={[-1, 1, 1]}>
+        <mesh geometry={wingGeo} material={m.wing} />
+      </group>
+    </>
+  );
+}
+
+/** A flock of songbirds circling high over the island. Tap one and they all scatter, chirping. */
 export function Birds() {
   const group = useRef<THREE.Group>(null);
   const scatter = useRef(0);
   const birds = useMemo(() => {
     const r = rand(23);
-    return Array.from({ length: 7 }, (_, i) => ({ off: i * 0.35 + r() * 0.2, h: 15 + r() * 3, rad: 22 + r() * 6, dy: r() }));
+    return Array.from({ length: 7 }, (_, i) => ({ off: i * 0.35 + r() * 0.2, h: 15 + r() * 3, rad: 22 + r() * 6, dy: r(), colors: BIRD_COLORS[i % BIRD_COLORS.length] }));
   }, []);
-  const bodyM = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5a3e2b', flatShading: true }), []);
-  const wingM = useMemo(() => new THREE.MeshStandardMaterial({ color: '#7a5636', flatShading: true, side: THREE.DoubleSide }), []);
   useFrame(({ clock }, dt) => {
     if (scatter.current > 0) scatter.current = Math.max(0, scatter.current - dt * 0.35);
     const t = clock.elapsedTime * (0.12 + scatter.current * 0.25);
@@ -31,10 +82,15 @@ export function Birds() {
       const a = t + bd.off;
       const spread = 1 + scatter.current * (1.5 + bd.dy * 2);
       b.position.set(Math.cos(a) * bd.rad * spread, bd.h + Math.sin(clock.elapsedTime * 0.8 + i) * 0.6 + scatter.current * 6 * bd.dy, Math.sin(a) * bd.rad * spread - 6);
-      b.rotation.y = -a;
-      const flap = Math.sin(clock.elapsedTime * (9 + scatter.current * 10) + i) * 0.7;
-      (b.children[1] as THREE.Object3D).rotation.z = flap;
-      (b.children[2] as THREE.Object3D).rotation.z = -flap;
+      b.rotation.set(0, -a, 0.25);
+      // a few quick flaps, then a glide with wings held out
+      const ct = clock.elapsedTime + i * 1.3;
+      const flapping = scatter.current > 0.05 || ct % 3 < 1.4;
+      const flap = flapping ? Math.sin(ct * (14 + scatter.current * 8)) * 0.8 : 0.12;
+      const wl = b.getObjectByName('wl');
+      const wr = b.getObjectByName('wr');
+      if (wl) wl.rotation.z = flap;
+      if (wr) wr.rotation.z = -flap;
     });
   });
   return (
@@ -47,16 +103,12 @@ export function Birds() {
         sfx.chirp();
       }}
     >
-      {birds.map((_, i) => (
-        <group key={i} scale={1.3}>
-          <mesh material={bodyM} rotation-x={Math.PI / 2}>
-            <coneGeometry args={[0.18, 0.8, 5]} />
-          </mesh>
-          <mesh geometry={wingGeo} material={wingM} />
-          <mesh geometry={wingGeo} material={wingM} scale={[-1, 1, 1]} />
+      {birds.map((bd, i) => (
+        <group key={i} scale={1.7}>
+          <Bird colors={bd.colors} />
           {/* a bigger, invisible target so small birds are easy to tap */}
           <mesh visible={false}>
-            <sphereGeometry args={[1.6, 6, 4]} />
+            <sphereGeometry args={[1.4, 6, 4]} />
           </mesh>
         </group>
       ))}

@@ -14,7 +14,7 @@ export const PRAISE = [
   'You nailed it!', 'Super duper!',
 ];
 export const RETRY = [
-  'Oops! Try again.', 'Not quite. Try again!', 'Almost! Give it another try.', "Hmm, let's try that again.",
+  'Oops! Try again.', 'Not quite. Try again!', 'Almost! Give it another try.', "Okay, let's try that again.",
   'So close! One more time.', 'Good try! Try once more.', "Uh-oh! Let's try again.", "Nice try! You've got this.",
 ];
 export const STARTS = ["Let's go!", 'Ready? Here we go!', "Let's do this!", 'Time to play!'];
